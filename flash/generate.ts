@@ -5,7 +5,7 @@
  *
  *   app/genome-theme.css         Tailwind theme: only the Genome's tokens exist
  *   app/genome-fallbacks.css     what the components need and the Genome lacks
- *   app/genome-modes.css         light on :root and dark on .dark, whatever the Genome's default
+ *   app/genome-modes.css         light on :root and dark on .dark, whatever the Genome's order
  *   lib/genome/tokens.ts         the same tokens as a typed object
  *   lib/genome/fonts.ts          where the Genome's fonts load from
  *   components/flash/registry.ts component ids, variants and states, typed
@@ -128,27 +128,41 @@ ${dark.length ? `\n.dark {\n${dark.join("\n")}\n}\n` : ""}`;
 
 /**
  * The components follow one convention: light on :root, dark under .dark (an
- * inverted Section or Card adds .dark to swap its palette). A Genome written
- * dark first keeps dark on :root and light under .light; this file turns it
- * round, so the same components work on both.
+ * inverted Section or Card adds .dark to swap its palette). This file makes
+ * any Genome keep it:
+ *
+ * - A Genome written dark first (:root dark, .light light) is turned round.
+ * - A token that borrows another (`--primary: var(--primary-500)`) is stated
+ *   again under .dark. A custom property is worked out where it is declared,
+ *   so without this a dark Card inside a light page keeps the light primary.
+ * - The dark selector is `:root.dark, .dark`, strong enough to beat a Genome's
+ *   own `@media (prefers-color-scheme) { :root:not(...) }`, so adding .dark
+ *   to the page works whatever the reader's system setting.
  */
 export function modesCss(genome: Genome): string {
-  if (!genome.darkFirst) {
-    return `/* ${HEADER} */\n/* The Genome already keeps light on :root and dark on .dark. */\n`;
+  const own = genome.tokens.filter((t) => !t.fallback);
+  const changing = own.filter((t) => t.dark !== undefined);
+  if (!changing.length) {
+    return `/* ${HEADER} */\n/* The Genome has one mode. */\n`;
   }
-  const changing = genome.tokens.filter((t) => t.dark !== undefined && !t.fallback);
+  const borrowing = own.filter((t) => t.dark === undefined && t.value.includes("var("));
+  const light = genome.darkFirst
+    ? `\n:root {\n${changing.map((t) => `  --${t.name}: ${t.value};`).join("\n")}\n}\n`
+    : "";
+  const dark = [
+    ...changing.map((t) => `  --${t.name}: ${t.dark};`),
+    ...borrowing.map((t) => `  --${t.name}: ${t.value};`),
+  ];
   return `/* ${HEADER} */
 /*
- * This Genome is written dark first (:root is dark, .light is light). The
- * starter's components expect light on :root and dark on .dark, so both
- * modes are restated that way here.
+ * Light on :root, dark on .dark, whatever order the Genome wrote them in.
+ * Tokens that borrow another are stated again under .dark, so a dark
+ * section inside a light page follows the dark values.
  */
-:root {
-${changing.map((t) => `  --${t.name}: ${t.value};`).join("\n")}
-}
-
+${light}
+:root.dark,
 .dark {
-${changing.map((t) => `  --${t.name}: ${t.dark};`).join("\n")}
+${dark.join("\n")}
 }
 `;
 }

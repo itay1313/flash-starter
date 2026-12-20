@@ -56,7 +56,7 @@ export function Pricing({ eyebrow, title, plans }: PricingProps) {
                     </Text>
                   ))}
                 </Stack>
-                <Button href={plan.action.href} variant={plan.highlight ? "accent" : "secondary"} className="w-full">
+                <Button href={plan.action.href} variant={plan.highlight ? "primary" : "secondary"} className="w-full">
                   {plan.action.label}
                 </Button>
               </Card>

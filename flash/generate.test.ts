@@ -80,7 +80,21 @@ describe("a Genome written dark first (shaped like Aurum)", () => {
     const modes = modesCss(darkFirst);
     expect(modes).toMatch(/:root \{[^}]*--background: var\(--neutral-50\);/);
     expect(modes).toMatch(/\.dark \{[^}]*--background: var\(--neutral-950\);/);
-    expect(modesCss(builtIn)).not.toContain(".dark {");
+  });
+
+  it("states borrowing tokens again under .dark, so a dark island follows dark values", () => {
+    const modes = modesCss(builtIn);
+    const darkBlock = modes.slice(modes.indexOf(":root.dark"));
+    const borrowing = builtIn.tokens.filter((t) => !t.fallback && t.dark === undefined && t.value.includes("var("));
+    expect(borrowing.length).toBeGreaterThan(0);
+    for (const t of borrowing) expect(darkBlock).toContain(`--${t.name}: ${t.value};`);
+  });
+
+  it("uses a dark selector that beats a Genome's own :root:not() media rule", () => {
+    expect(modesCss(darkFirst)).toContain(":root.dark,\n.dark {");
+    const dark = modesCss(darkFirst).split(":root.dark")[1];
+    expect(dark).toContain("--primary-500: #e45232;");
+    expect(dark).toContain("--ring: var(--primary-500);");
   });
 
   it("matches components without regard to case", () => {

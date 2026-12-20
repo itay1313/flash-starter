@@ -24,7 +24,7 @@ export function Cta({ title, body, command, primary, secondary }: CtaProps) {
             </Text>
           </Card>
           <Stack direction="row" gap={12} wrap justify="center">
-            <Button href={primary.href} variant="accent" size="lg">
+            <Button href={primary.href} variant="primary" size="lg">
               {primary.label}
             </Button>
             {secondary ? (
