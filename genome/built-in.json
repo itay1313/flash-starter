@@ -1,0 +1,5 @@
+{
+  "name": "Flash Starter",
+  "description": "The Genome that ships with Flash Starter: paper and ink with one signal colour, Host Grotesk and Fragment Mono. Replace it with your own by running `pnpm flash pull --genome <id>`.",
+  "version": "1.0.0"
+}

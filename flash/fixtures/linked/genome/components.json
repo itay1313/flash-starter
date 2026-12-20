@@ -1,0 +1,4 @@
+[
+  { "id": "Button", "name": "Button", "category": "actions", "variants": [{ "name": "primary" }, { "name": "outline" }], "states": ["default", "hover"] },
+  { "id": "Toast", "name": "Toast", "variants": ["info"], "description": "Short message after an action." }
+]

@@ -1,0 +1,392 @@
+/**
+ * `flash check`: finds what is off the Genome in this project's UI code and
+ * says what to use instead. It runs locally in milliseconds with no network,
+ * so the Claude Code hook can run it after every edit.
+ *
+ * It reports:
+ *   off-system-color    a colour literal (#hex, rgb(), hsl(), oklch())
+ *   off-system-value    a px or rem literal in a style, a CSS file or a class
+ *   arbitrary-value     a Tailwind arbitrary value such as p-[13px]
+ *   unknown-class       a Tailwind class the Genome does not define (bg-blue-500, p-3)
+ *   unknown-token       var(--name) where tokens.css has no --name
+ *   raw-element         <button>, <a>, <input>, <h1>, <p> outside components/flash
+ *   unknown-component   a component imported from outside the Genome's components
+ *
+ * Silence one line with a `flash-check-ignore` comment on it or on the line above.
+ */
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { extname, join, relative, sep } from "node:path";
+import type { Genome } from "./genome";
+import { GENERATED } from "./generate";
+import { IMPLEMENTED } from "./implemented";
+import { toPx, toRgb, type Token } from "./tokens-css";
+
+export type CheckRule =
+  | "off-system-color"
+  | "off-system-value"
+  | "arbitrary-value"
+  | "unknown-class"
+  | "unknown-token"
+  | "raw-element"
+  | "unknown-component";
+
+export interface Finding {
+  file: string;
+  line: number;
+  rule: CheckRule;
+  found: string;
+  suggestion: string;
+}
+
+export interface CheckResult {
+  files: number;
+  findings: Finding[];
+}
+
+const UI_EXTENSIONS = new Set([".tsx", ".jsx", ".ts", ".js", ".css", ".mdx"]);
+/** Folders that hold no UI: matched by name anywhere, except the top-level tooling ones. */
+const SKIP_DIRS = new Set(["node_modules", ".next", "out", "dist", "coverage", ".git", "test-results", "playwright-report"]);
+const SKIP_TOP = new Set(["e2e", "flash", "bin", "genome", "public", "scripts"]);
+const SKIP_FILES = new Set<string>([
+  "tokens.css",
+  ...Object.values(GENERATED),
+  "next.config.ts",
+  "postcss.config.mjs",
+  "playwright.config.ts",
+  "vitest.config.ts",
+  "next-env.d.ts",
+]);
+const TEST_FILE = /\.(test|spec)\.[jt]sx?$/;
+
+/** The UI files under root that check reads. */
+export function uiFiles(root: string, dir = root): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    if (entry.startsWith(".") && entry !== ".") continue;
+    const full = join(dir, entry);
+    const rel = relative(root, full).split(sep).join("/");
+    if (statSync(full).isDirectory()) {
+      if (!SKIP_DIRS.has(entry) && !(dir === root && SKIP_TOP.has(entry))) out.push(...uiFiles(root, full));
+      continue;
+    }
+    if (UI_EXTENSIONS.has(extname(entry)) && !SKIP_FILES.has(rel) && !TEST_FILE.test(entry)) {
+      out.push(rel);
+    }
+  }
+  return out.sort();
+}
+
+// ---------------------------------------------------------------------------
+// Suggestions
+// ---------------------------------------------------------------------------
+
+interface Index {
+  names: Set<string>;
+  colors: { name: string; rgb: [number, number, number] }[];
+  ramps: { name: string; rgb: [number, number, number] }[];
+  space: { key: string; px: number }[];
+  radius: { key: string; px: number }[];
+  type: { key: string; px: number }[];
+  classes: {
+    color: Set<string>;
+    spacing: Set<string>;
+    radius: Set<string>;
+    text: Set<string>;
+    font: Set<string>;
+    shadow: Set<string>;
+    leading: Set<string>;
+    tracking: Set<string>;
+    weight: Set<string>;
+    container: Set<string>;
+    ease: Set<string>;
+  };
+}
+
+function indexTokens(tokens: Token[]): Index {
+  const px = (t: Token) => toPx(t.value);
+  const keyed = (list: Token[], prefix: RegExp) =>
+    list
+      .map((t) => ({ key: t.name.replace(prefix, ""), px: px(t) }))
+      .filter((x): x is { key: string; px: number } => x.px !== null);
+  const of = (g: Token["group"]) => tokens.filter((t) => t.group === g);
+  const set = (list: Token[], prefix: RegExp) => new Set(list.map((t) => t.name.replace(prefix, "")));
+  return {
+    names: new Set(tokens.map((t) => t.name)),
+    colors: of("color").flatMap((t) => {
+      const rgb = toRgb(t.value);
+      return rgb ? [{ name: t.name, rgb }] : [];
+    }),
+    ramps: of("ramp").flatMap((t) => {
+      const rgb = toRgb(t.value);
+      return rgb ? [{ name: t.name, rgb }] : [];
+    }),
+    space: keyed([...of("space"), ...of("size")], /^(space|spacing|size)-/),
+    radius: keyed(of("radius"), /^radius-/),
+    type: keyed(of("type"), /^type-/),
+    classes: {
+      color: set(of("color"), /^/),
+      spacing: set([...of("space"), ...of("size")], /^(space|spacing|size)-/),
+      radius: set(of("radius"), /^radius-/),
+      text: set(of("type"), /^type-/),
+      font: set(of("font"), /^font-/),
+      shadow: set(of("shadow"), /^shadow-/),
+      leading: set(of("leading"), /^leading-/),
+      tracking: set(of("tracking"), /^tracking-/),
+      weight: set(of("weight"), /^weight-/),
+      container: set(of("size"), /^size-/),
+      ease: set(of("ease"), /^ease-/),
+    },
+  };
+}
+
+function nearestColor(index: Index, value: string): string {
+  const rgb = toRgb(value);
+  if (!rgb) return "a colour role from tokens.css, such as `foreground` or `primary`";
+  const dist = (a: [number, number, number]) =>
+    (a[0] - rgb[0]) ** 2 + (a[1] - rgb[1]) ** 2 + (a[2] - rgb[2]) ** 2;
+  const best = [...index.colors].sort((a, b) => dist(a.rgb) - dist(b.rgb))[0];
+  if (!best) return "a colour token";
+  return `\`${best.name}\` (\`bg-${best.name}\` / \`text-${best.name}\` / \`var(--${best.name})\`)`;
+}
+
+function nearest(list: { key: string; px: number }[], px: number): { key: string; px: number } | null {
+  // On a tie, the larger step: a value between two steps usually wanted more room.
+  return [...list].sort((a, b) => Math.abs(a.px - px) - Math.abs(b.px - px) || b.px - a.px)[0] ?? null;
+}
+
+function sizeSuggestion(index: Index, px: number, kind: "space" | "radius" | "type", prefix?: string): string {
+  const list = index[kind];
+  const best = nearest(list, px);
+  if (!best) return `a ${kind} token`;
+  const cls = prefix ? `\`${prefix}-${best.key}\`` : null;
+  const varName = kind === "space" ? (/^\d+$/.test(best.key) ? `space-${best.key}` : `spacing-${best.key}`) : `${kind}-${best.key}`;
+  return `${cls ? `${cls} or ` : ""}\`var(--${varName})\` (${best.px}px)`;
+}
+
+// ---------------------------------------------------------------------------
+// Tailwind classes
+// ---------------------------------------------------------------------------
+
+const SPACING_PREFIXES = "p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y|w|h|min-w|min-h|max-w|max-h|size|top|left|right|bottom|inset|inset-x|inset-y|translate-x|translate-y|scroll-m|scroll-p|basis";
+const COLOR_PREFIXES = "bg|text|border|border-t|border-b|border-l|border-r|border-x|border-y|ring|ring-offset|outline|fill|stroke|from|via|to|divide|decoration|accent|caret|placeholder|shadow";
+const TAILWIND_PALETTE = /^(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(-\d+)?(\/\d+)?$/;
+const SIZE_KEYWORDS = new Set(["auto", "full", "screen", "min", "max", "fit", "px", "0", "dvh", "svh", "lvh", "dvw", "1/2", "1/3", "2/3", "1/4", "3/4"]);
+
+/** The class strings on a line: className="...", cn("..."), cva template parts. */
+function classTokens(line: string): string[] {
+  const out: string[] = [];
+  for (const m of line.matchAll(/(["'`])((?:(?!\1).)*)\1/g)) {
+    const text = m[2];
+    // Only strings that look like class lists: words with dashes or colons.
+    if (!/(^|\s)[a-z][a-z0-9-]*(-|:)[^\s]*/.test(text)) continue;
+    if (/[/.]\w+\.(tsx?|css|json)|https?:|@\//.test(text)) continue;
+    for (const c of text.split(/\s+/)) if (c) out.push(c);
+  }
+  return out;
+}
+
+function checkClass(raw: string, index: Index): Omit<Finding, "file" | "line"> | null {
+  // Drop variants (hover:, md:, dark:) and the important mark.
+  const cls = raw.split(":").pop()!.replace(/^!/, "").replace(/!$/, "");
+  const neg = cls.startsWith("-") ? cls.slice(1) : cls;
+
+  const arbitrary = /^([a-z-]+)-\[(.+)\]$/.exec(neg);
+  if (arbitrary) {
+    const [, prefix, inner] = arbitrary;
+    const vars = [...inner.matchAll(/var\(--([a-z0-9-]+)\)/g)].map((m) => m[1]);
+    const rest = inner.replace(/var\(--[a-z0-9-]+\)/g, "").replace(/[\s,_()]|calc|\*|\+|-|\/|\d*\.?\d+(?!px|rem)/g, "");
+    if (vars.length && vars.every((v) => index.names.has(v)) && !rest) return null;
+    const value = inner.replace(/_/g, " ");
+    if (toRgb(value)) {
+      return { rule: "arbitrary-value", found: raw, suggestion: `use ${nearestColor(index, value)}` };
+    }
+    const px = toPx(value);
+    if (px !== null) {
+      const kind = prefix === "rounded" || prefix.startsWith("rounded-") ? "radius" : prefix === "text" ? "type" : "space";
+      return { rule: "arbitrary-value", found: raw, suggestion: `use ${sizeSuggestion(index, px, kind, prefix)}` };
+    }
+    return { rule: "arbitrary-value", found: raw, suggestion: "use a Genome token class, or `[var(--token)]` with a token from tokens.css" };
+  }
+
+  const color = new RegExp(`^(${COLOR_PREFIXES})-(.+)$`).exec(neg);
+  if (color) {
+    const [, prefix, value] = color;
+    const base = value.replace(/\/\d+$/, "");
+    if (TAILWIND_PALETTE.test(value)) {
+      const hex = { white: "#ffffff", black: "#000000" }[base] ?? null;
+      return {
+        rule: "unknown-class",
+        found: raw,
+        suggestion: `Tailwind's palette is off here. Use a colour role: ${hex ? nearestColor(index, hex) : `\`${prefix}-` + "foreground` / `" + `${prefix}-primary\` / \`${prefix}-muted-foreground\``}`,
+      };
+    }
+  }
+
+  const spacing = new RegExp(`^(${SPACING_PREFIXES})-(\\d+(?:\\.\\d+)?)$`).exec(neg);
+  if (spacing) {
+    const [, prefix, n] = spacing;
+    if (!SIZE_KEYWORDS.has(n) && !index.classes.spacing.has(n)) {
+      return {
+        rule: "unknown-class",
+        found: raw,
+        suggestion: `\`${n}\` is not on the spacing scale (the number is px). Use ${sizeSuggestion(index, Number(n), "space", prefix)}`,
+      };
+    }
+  }
+
+  const rounded = /^rounded(?:-[trblse]{1,2})?-(.+)$/.exec(neg);
+  if (rounded && !index.classes.radius.has(rounded[1]) && !/^\[/.test(rounded[1])) {
+    return { rule: "unknown-class", found: raw, suggestion: `radius \`${rounded[1]}\` is not in the Genome. Use one of: ${[...index.classes.radius].map((r) => `rounded-${r}`).join(", ")}` };
+  }
+
+  const textSize = /^text-(xs|sm|base|lg|xl|\dxl)$/.exec(neg);
+  if (textSize) {
+    return { rule: "unknown-class", found: raw, suggestion: `Tailwind's type scale is off here. Use one of: ${[...index.classes.text].map((t) => `text-${t}`).join(", ")}` };
+  }
+
+  const shadow = /^shadow-(sm|md|lg|xl|2xl|inner)$/.exec(neg);
+  if (shadow) {
+    return { rule: "unknown-class", found: raw, suggestion: `Use one of: ${[...index.classes.shadow].map((s) => `shadow-${s}`).join(", ")}` };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Files
+// ---------------------------------------------------------------------------
+
+const COLOR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\([^)]*\)/g;
+const LENGTH_LITERAL = /(?<![\w.-])(-?\d*\.?\d+)(px|rem)\b/g;
+const RAW_ELEMENTS: Record<string, string> = {
+  button: "Button",
+  a: "TextLink, or Button with href",
+  input: "Input",
+  textarea: "Input",
+  select: "a Genome field component (build one in components/flash if the Genome has none)",
+  h1: "Heading level={1}",
+  h2: "Heading level={2}",
+  h3: "Heading level={3}",
+  h4: "Heading level={4}",
+  h5: "Heading level={4}",
+  h6: "Heading level={4}",
+  p: "Text",
+  img: "an image component with alt text (build one in components/flash if the Genome has none)",
+};
+const KNOWN_PACKAGES = /^(react|react-dom|next(\/.*)?)$/;
+const IGNORE = /flash-check-ignore/;
+
+function isComment(line: string): boolean {
+  const t = line.trim();
+  return t.startsWith("//") || t.startsWith("*") || t.startsWith("/*");
+}
+
+export function checkSource(file: string, text: string, genome: Genome, index = indexTokens(genome.tokens)): Finding[] {
+  const findings: Finding[] = [];
+  const lines = text.split("\n");
+  const isCss = file.endsWith(".css");
+  const inComponents = file.startsWith("components/flash/");
+  const known = new Set([...Object.keys(IMPLEMENTED), ...genome.components.map((c) => c.name)]);
+  const push = (line: number, f: Omit<Finding, "file" | "line">) => findings.push({ file, line: line + 1, ...f });
+
+  // Components imported from a package other than React and Next: unknown to the Genome.
+  if (!isCss) {
+    for (const m of text.matchAll(/import\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g)) {
+      const [, what, from] = m;
+      if (/^import\s+type/.test(m[0])) continue;
+      if (from.startsWith(".") || from.startsWith("@/") || KNOWN_PACKAGES.test(from)) continue;
+      const names = [...what.matchAll(/\b([A-Z][A-Za-z0-9]*)\b/g)].map((x) => x[1]);
+      const used = names.filter((n) => new RegExp(`<${n}[\\s/>]`).test(text));
+      if (!used.length) continue;
+      const line = text.slice(0, m.index).split("\n").length - 1;
+      for (const n of used) {
+        push(line, {
+          rule: "unknown-component",
+          found: `${n} from "${from}"`,
+          suggestion: known.has(n)
+            ? `import ${n} from "@/components/flash"`
+            : `not a Genome component. Use one from @/components/flash, or build ${n} there from tokens`,
+        });
+      }
+    }
+  }
+
+  lines.forEach((line, i) => {
+    if (IGNORE.test(line) || (i > 0 && IGNORE.test(lines[i - 1]))) return;
+    if (isComment(line)) return;
+    if (/^\s*import\s/.test(line)) return;
+
+    for (const m of line.matchAll(COLOR_LITERAL)) {
+      // A fragment such as "#faq" never matches (the \b needs hex to the end); a
+      // five or seven digit hex is not a colour either.
+      if (m[0].startsWith("#") && !toRgb(m[0])) continue;
+      // Inside an arbitrary class such as bg-[#f00]: reported once, as arbitrary-value.
+      if (/\[[^\]\s]*$/.test(line.slice(0, m.index))) continue;
+      push(i, { rule: "off-system-color", found: m[0], suggestion: `use ${nearestColor(index, m[0])}` });
+    }
+
+    if (isCss || /style=\{\{|style:\s*\{/.test(line) || /^\s*[a-zA-Z]+:\s*["'`]?-?\d/.test(line)) {
+      for (const m of line.matchAll(LENGTH_LITERAL)) {
+        if (/\[[^\]]*$/.test(line.slice(0, m.index))) continue; // inside an arbitrary class, reported there
+        if (Number(m[1]) === 0) continue;
+        const px = m[2] === "rem" ? Number(m[1]) * 16 : Number(m[1]);
+        const prop = line.slice(0, m.index).toLowerCase();
+        const kind = /radius/.test(prop) ? "radius" : /font-size|fontsize/.test(prop) ? "type" : "space";
+        push(i, { rule: "off-system-value", found: m[0], suggestion: `use ${sizeSuggestion(index, px, kind)}` });
+      }
+    }
+
+    // React style objects take unitless numbers as px: { padding: 13 }.
+    if (!isCss && /style=\{\{/.test(line)) {
+      for (const m of line.matchAll(/\b(padding\w*|margin\w*|gap|rowGap|columnGap|fontSize|borderRadius|width|height|top|left|right|bottom|inset)\s*:\s*(-?\d*\.?\d+)(?![\w%.])/g)) {
+        if (Number(m[2]) === 0) continue;
+        const kind = m[1] === "borderRadius" ? "radius" : m[1] === "fontSize" ? "type" : "space";
+        push(i, { rule: "off-system-value", found: `${m[1]}: ${m[2]}`, suggestion: `use ${sizeSuggestion(index, Number(m[2]), kind)}` });
+      }
+    }
+
+    for (const m of line.matchAll(/var\(--([a-z0-9-]+)/gi)) {
+      const name = m[1];
+      if (name.startsWith("tw-") || index.names.has(name)) continue;
+      // Variables a CSS file defines for itself are fine.
+      if (isCss && new RegExp(`--${name}\\s*:`).test(text)) continue;
+      push(i, { rule: "unknown-token", found: `var(--${name})`, suggestion: "no such token in tokens.css. Pick one from AGENTS.md > Tokens" });
+    }
+
+    if (!isCss) {
+      for (const cls of classTokens(line)) {
+        const f = checkClass(cls, index);
+        if (f) push(i, f);
+      }
+      if (!inComponents) {
+        for (const m of line.matchAll(/<(button|a|input|textarea|select|h[1-6]|p|img)[\s>/]/g)) {
+          push(i, { rule: "raw-element", found: `<${m[1]}>`, suggestion: `use ${RAW_ELEMENTS[m[1]]} from @/components/flash` });
+        }
+      }
+    }
+  });
+  return findings;
+}
+
+export function check(root: string, genome: Genome, files?: string[]): CheckResult {
+  const list = (files?.length ? files : uiFiles(root))
+    .map((f) => relative(root, join(root, f)).split(sep).join("/"))
+    .filter((f) => UI_EXTENSIONS.has(extname(f)) && !SKIP_FILES.has(f) && existsSync(join(root, f)));
+  const index = indexTokens(genome.tokens);
+  const findings = list.flatMap((f) => checkSource(f, readFileSync(join(root, f), "utf8"), genome, index));
+  return { files: list.length, findings };
+}
+
+export function formatFindings(result: CheckResult): string {
+  if (!result.findings.length) {
+    return `flash check: ${result.files} file${result.files === 1 ? "" : "s"}, all on the Genome.`;
+  }
+  const lines = result.findings.map((f) => `  ${f.file}:${f.line}  ${f.rule}  ${f.found}\n      -> ${f.suggestion}`);
+  const filesWith = new Set(result.findings.map((f) => f.file)).size;
+  return [
+    `flash check: ${result.findings.length} finding${result.findings.length === 1 ? "" : "s"} in ${filesWith} of ${result.files} files`,
+    "",
+    ...lines,
+    "",
+    "Fix each with the suggested token or component, or add a `flash-check-ignore` comment where a literal is intended.",
+  ].join("\n");
+}

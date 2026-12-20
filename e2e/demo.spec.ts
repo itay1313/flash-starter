@@ -1,0 +1,66 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+const SECTIONS = ["hero", "logos", "features", "testimonials", "pricing", "faq", "cta", "footer"];
+
+test.describe("demo site", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/");
+  });
+
+  test("renders the eight library sections in order", async ({ page }) => {
+    const names = await page.locator("[data-flash-section]").evaluateAll((els) =>
+      els.map((el) => el.getAttribute("data-flash-section")),
+    );
+    expect(names.filter((n) => SECTIONS.includes(n!))).toEqual(SECTIONS);
+  });
+
+  test("every component on the page maps to a Genome node", async ({ page }) => {
+    const ids = await page.locator("[data-flash-id]").evaluateAll((els) => [
+      ...new Set(els.map((el) => el.getAttribute("data-flash-id"))),
+    ]);
+    expect(ids.sort()).toEqual(
+      ["accordion", "avatar", "badge", "button", "card", "container", "grid", "heading", "section", "stack", "text", "text-link"].sort(),
+    );
+  });
+
+  test("has one h1 and named regions", async ({ page }) => {
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.getByRole("region", { name: "Questions before you start." })).toBeVisible();
+  });
+
+  test("meets WCAG 2.1 AA (axe)", async ({ page }) => {
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
+  });
+
+  test("meets WCAG 2.1 AA in dark mode", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
+  });
+
+  test("FAQ opens from the keyboard", async ({ page }) => {
+    const question = page.getByText("Do I need a Flash account?");
+    await question.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/ships with a built-in Genome/)).toBeVisible();
+  });
+
+  test("keyboard focus is visible on a button", async ({ page }) => {
+    const button = page.getByRole("link", { name: "Start a project" }).first();
+    await button.focus();
+    const shadow = await button.evaluate((el) => getComputedStyle(el).boxShadow);
+    expect(shadow).not.toBe("none");
+  });
+
+  test("colours come from tokens.css", async ({ page }) => {
+    const bg = await page.locator("body").evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+    const button = page.locator('[data-flash-variant="accent"][data-flash-id="button"]').first();
+    const color = await button.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(bg).toBe("#ff3d9a");
+    expect(color).toBe("rgb(255, 61, 154)");
+  });
+});

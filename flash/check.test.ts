@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { check, checkSource } from "./check";
+import { loadGenome } from "./genome";
+
+const genome = loadGenome(".");
+const rules = (file: string, code: string) => checkSource(file, code, genome).map((f) => `${f.rule} ${f.found}`);
+const suggestion = (file: string, code: string) => checkSource(file, code, genome)[0]?.suggestion;
+
+describe("flash check", () => {
+  it("finds nothing in the starter itself", () => {
+    const result = check(".", genome);
+    expect(result.files).toBeGreaterThan(25);
+    expect(result.findings).toEqual([]);
+  });
+
+  it("flags Tailwind classes the Genome does not define", () => {
+    const found = rules("app/x.tsx", `<div className="bg-blue-500 p-3 text-lg rounded-md shadow-md" />`);
+    expect(found.sort()).toEqual(
+      ["unknown-class bg-blue-500", "unknown-class p-3", "unknown-class text-lg", "unknown-class rounded-md", "unknown-class shadow-md"].sort(),
+    );
+  });
+
+  it("accepts the Genome's own classes, with variants", () => {
+    expect(rules("app/x.tsx", `<div className="bg-surface p-16 md:px-page-x hover:text-muted-foreground rounded-card text-h2 shadow-2 dark:bg-background" />`)).toEqual([]);
+  });
+
+  it("suggests the nearest token for an arbitrary value", () => {
+    expect(suggestion("app/x.tsx", `<div className="p-[13px]" />`)).toContain("p-12");
+    expect(suggestion("app/x.tsx", `<div className="rounded-[14px]" />`)).toContain("rounded-16");
+    expect(suggestion("app/x.tsx", `<div className="text-[15px]" />`)).toContain("text-body-2");
+    expect(suggestion("app/x.tsx", `<div className="bg-[#fe3f9b]" />`)).toContain("accent");
+  });
+
+  it("accepts an arbitrary value that is only Genome tokens", () => {
+    expect(rules("app/x.tsx", `<div className="duration-[var(--duration-fast)]" />`)).toEqual([]);
+    expect(rules("app/x.tsx", `<div className="w-[var(--nope)]" />`)).toEqual(["unknown-token var(--nope)", "arbitrary-value w-[var(--nope)]"]);
+  });
+
+  it("flags colour literals and suggests a role", () => {
+    expect(rules("app/x.tsx", `const s = { color: "#141414" };`)).toEqual(["off-system-color #141414"]);
+    expect(suggestion("app/x.tsx", `const s = { color: "#141414" };`)).toContain("foreground");
+    expect(rules("app/x.css", `.a { background: rgb(255, 0, 0); }`)).toEqual(["off-system-color rgb(255, 0, 0)"]);
+  });
+
+  it("does not take a fragment link for a colour", () => {
+    expect(rules("app/x.tsx", `<TextLink href="#faq">FAQ</TextLink>`)).toEqual([]);
+  });
+
+  it("flags px in CSS and in style objects", () => {
+    expect(rules("app/x.css", `.a { padding: 13px; border-radius: 0; }`)).toEqual(["off-system-value 13px"]);
+    expect(rules("app/x.tsx", `<div style={{ padding: 13, margin: 0 }} />`)).toEqual(["off-system-value padding: 13"]);
+  });
+
+  it("flags raw elements outside components/flash only", () => {
+    expect(rules("sections/X.tsx", `<button>Go</button><h2>Title</h2><p>Body</p>`)).toEqual([
+      "raw-element <button>",
+      "raw-element <h2>",
+      "raw-element <p>",
+    ]);
+    expect(rules("components/flash/X.tsx", `<button>Go</button>`)).toEqual([]);
+  });
+
+  it("flags components from outside the Genome", () => {
+    const code = `import { Dialog } from "@radix-ui/react-dialog";\nimport Link from "next/link";\nexport const A = () => <><Dialog /><Link href="/" /></>;`;
+    expect(rules("app/x.tsx", code)).toEqual([`unknown-component Dialog from "@radix-ui/react-dialog"`]);
+  });
+
+  it("names the Genome component when a library one shares its name", () => {
+    const code = `import { Button } from "@mui/material";\nexport const A = () => <Button />;`;
+    expect(suggestion("app/x.tsx", code)).toBe(`import Button from "@/components/flash"`);
+  });
+
+  it("respects flash-check-ignore", () => {
+    expect(rules("app/x.tsx", `// flash-check-ignore: brand mark\nconst c = "#123456";`)).toEqual([]);
+  });
+});
