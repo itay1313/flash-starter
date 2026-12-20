@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentsBody, generate, registryReport, themeCss, tokensTs, webFonts, withGeneratedBlock } from "./generate";
+import { agentsBody, fallbacksCss, generate, registryReport, themeCss, tokensTs, webFonts, withGeneratedBlock } from "./generate";
 import { loadGenome } from "./genome";
 
 const builtIn = loadGenome(".");
@@ -18,6 +18,47 @@ describe("loadGenome", () => {
     expect(linked.source).toEqual({ genomeId: 46, apiUrl: "https://flashdsm.com" });
     expect(linked.name).toBe("Flash1 DSM");
     expect(linked.components[0]).toMatchObject({ id: "button", variants: ["primary", "outline"] });
+  });
+});
+
+describe("a pulled Genome that lacks what the components use", () => {
+  const root = mkdtempSync(join(tmpdir(), "flash-fallback-"));
+  cpSync("flash/fixtures/linked", root, { recursive: true });
+  cpSync("genome/starter-defaults.css", join(root, "genome/starter-defaults.css"));
+  const g = loadGenome(root);
+  const tok = (name: string) => g.tokens.find((t) => t.name === name);
+
+  it("keeps every token the Genome defines as it is", () => {
+    expect(tok("primary")).toMatchObject({ value: "#a68624" });
+    expect(tok("primary")?.fallback).toBeUndefined();
+  });
+
+  it("borrows the Genome's nearest role for a missing colour", () => {
+    expect(tok("accent")).toMatchObject({ value: "var(--primary)", fallback: "var(--primary)" });
+    expect(tok("surface")).toMatchObject({ value: "var(--background)" });
+    expect(tok("muted-foreground")).toMatchObject({ value: "var(--foreground)" });
+  });
+
+  it("takes the starter default for missing sizes and type", () => {
+    expect(tok("size-control-md")).toMatchObject({ value: "44px", fallback: "starter default" });
+    expect(tok("weight-bold")).toMatchObject({ value: "650" });
+    expect(tok("space-20")).toMatchObject({ value: "20px" });
+  });
+
+  it("brings a ramp step only when a default reads it", () => {
+    expect(tok("neutral-1000")).toBeDefined();
+    expect(tok("signal-500")).toBeUndefined();
+  });
+
+  it("writes the fills to CSS and tells the agent", () => {
+    const css = fallbacksCss(g);
+    expect(css).toContain("--accent: var(--primary);");
+    expect(css).not.toContain("--primary: ");
+    expect(agentsBody(g)).toContain("### Filled by the starter");
+  });
+
+  it("fills nothing for the built-in Genome", () => {
+    expect(builtIn.tokens.some((t) => t.fallback)).toBe(false);
   });
 });
 
@@ -94,7 +135,7 @@ describe("generate", () => {
     cpSync("tokens.css", join(root, "tokens.css"));
     cpSync("genome", join(root, "genome"), { recursive: true });
     const g = loadGenome(root);
-    expect(generate(root, g).written).toHaveLength(6);
+    expect(generate(root, g).written).toHaveLength(7);
     expect(generate(root, g).written).toEqual([]);
   });
 
@@ -104,7 +145,7 @@ describe("generate", () => {
     cpSync("genome", join(root, "genome"), { recursive: true });
     for (const f of ["AGENTS.md", "CLAUDE.md"]) writeFileSync(join(root, f), readFileSync(f, "utf8"));
     generate(root, loadGenome(root));
-    for (const f of ["app/genome-theme.css", "lib/genome/tokens.ts", "components/flash/registry.ts", "AGENTS.md", "CLAUDE.md"]) {
+    for (const f of ["app/genome-theme.css", "app/genome-fallbacks.css", "lib/genome/tokens.ts", "components/flash/registry.ts", "AGENTS.md", "CLAUDE.md"]) {
       expect(readFileSync(join(root, f), "utf8"), `${f} is out of date: run pnpm flash generate`).toBe(readFileSync(f, "utf8"));
     }
   });

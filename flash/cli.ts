@@ -25,6 +25,9 @@ function runGenerate(root: string, quiet = false): void {
   if (quiet && !result.written.length) return;
   for (const f of result.written) console.log(`  wrote ${f}`);
   if (!quiet && result.unchanged.length) console.log(`  ${result.unchanged.length} generated files already current`);
+  if (result.filled.length) {
+    console.log(`  note: the Genome lacks ${result.filled.length} tokens the components use; app/genome-fallbacks.css fills them (listed in AGENTS.md)`);
+  }
   for (const c of result.report.missing) console.log(`  note: ${c.name} is in the Genome and not drawn yet (listed in AGENTS.md)`);
   for (const u of result.report.unstyledVariants) {
     console.log(`  note: ${u.component} has no recipe for ${u.variants.join(", ")} (listed in AGENTS.md)`);

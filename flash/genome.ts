@@ -34,6 +34,7 @@ export const PATHS = {
   components: "genome/components.json",
   kit: "genome/kit.md",
   builtIn: "genome/built-in.json",
+  defaults: "genome/starter-defaults.css",
   config: "genome.config.json",
 } as const;
 
@@ -87,6 +88,66 @@ export function normalizeComponents(raw: unknown): GenomeComponent[] {
   return out;
 }
 
+/**
+ * Colour roles the starter's components use, and the roles a Genome may call
+ * them instead, in order. Flash Genomes name some roles differently
+ * (`brand`, `primary-subtle`), and a borrowed role keeps the Genome's own
+ * look where a starter default would bring the built-in pink.
+ */
+export const COLOR_ALIASES: Record<string, string[]> = {
+  "surface-raised": ["surface", "background"],
+  surface: ["muted", "background"],
+  muted: ["surface"],
+  "muted-foreground": ["foreground"],
+  "border-strong": ["border"],
+  input: ["border-strong", "border"],
+  ring: ["focus", "primary"],
+  "primary-hover": ["primary"],
+  secondary: ["muted", "surface"],
+  "secondary-hover": ["secondary", "muted"],
+  "secondary-foreground": ["foreground"],
+  accent: ["primary"],
+  "accent-hover": ["primary-hover", "accent"],
+  "accent-foreground": ["primary-foreground"],
+  "accent-subtle": ["primary-subtle", "muted"],
+  "accent-text": ["brand", "primary"],
+  "success-subtle": ["muted"],
+  "warning-subtle": ["muted"],
+  "destructive-subtle": ["muted"],
+  "success-foreground": ["background"],
+  "warning-foreground": ["background"],
+  "destructive-foreground": ["background"],
+};
+
+/**
+ * Fills what the starter's components need and the pulled Genome lacks.
+ * A colour borrows the Genome's nearest role; anything else takes the
+ * starter's default. Ramp steps come along only when a default reads them.
+ */
+export function withFallbacks(pulled: Token[], defaults: Token[]): Token[] {
+  const have = new Map(pulled.map((t) => [t.name, t]));
+  const added: Token[] = [];
+  for (const d of defaults) {
+    if (have.has(d.name) || d.group === "ramp") continue;
+    if (d.group === "color") {
+      const alias = (COLOR_ALIASES[d.name] ?? []).find((a) => have.has(a));
+      if (alias) {
+        added.push({ name: d.name, value: `var(--${alias})`, group: "color", fallback: `var(--${alias})` });
+        continue;
+      }
+    }
+    added.push({ ...d, fallback: "starter default" });
+  }
+  // Ramp steps a default reads, such as shadows mixing var(--neutral-1000).
+  const needs = new Set(
+    added.flatMap((t) => [...`${t.value} ${t.dark ?? ""}`.matchAll(/var\(--([a-z0-9-]+)\)/g)].map((m) => m[1])),
+  );
+  for (const d of defaults) {
+    if (d.group === "ramp" && needs.has(d.name) && !have.has(d.name)) added.push({ ...d, fallback: "starter default" });
+  }
+  return [...pulled, ...added];
+}
+
 export function loadGenome(root: string): Genome {
   const tokensPath = join(root, PATHS.tokensCss);
   if (!existsSync(tokensPath)) {
@@ -119,5 +180,10 @@ export function loadGenome(root: string): Genome {
     const meta = JSON.parse(readFileSync(join(root, PATHS.builtIn), "utf8")) as { name?: string };
     name = meta.name ?? name;
   }
-  return { name, source, tokens, components, kit };
+  const defaultsPath = join(root, PATHS.defaults);
+  const all =
+    source !== "built-in" && existsSync(defaultsPath)
+      ? withFallbacks(tokens, parseTokensCss(readFileSync(defaultsPath, "utf8")))
+      : tokens;
+  return { name, source, tokens: all, components, kit };
 }

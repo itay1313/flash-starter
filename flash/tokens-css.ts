@@ -30,6 +30,11 @@ export interface Token {
   /** The value under .dark, when the Genome sets one. */
   dark?: string;
   group: TokenGroup;
+  /**
+   * Set when the pulled Genome lacks this token and the starter filled it:
+   * the token it borrows (`var(--primary)`) or "starter default".
+   */
+  fallback?: string;
 }
 
 const DECLARATION = /--([a-z0-9-]+)\s*:\s*([^;]+);/gi;

@@ -4,6 +4,7 @@
  * bytes, and nobody edits these files by hand.
  *
  *   app/genome-theme.css         Tailwind theme: only the Genome's tokens exist
+ *   app/genome-fallbacks.css     what the components need and the Genome lacks
  *   lib/genome/tokens.ts         the same tokens as a typed object
  *   lib/genome/fonts.ts          where the Genome's fonts load from
  *   components/flash/registry.ts component ids, variants and states, typed
@@ -17,6 +18,7 @@ import type { Token, TokenGroup } from "./tokens-css";
 
 export const GENERATED = {
   theme: "app/genome-theme.css",
+  fallbacks: "app/genome-fallbacks.css",
   tokens: "lib/genome/tokens.ts",
   fonts: "lib/genome/fonts.ts",
   registry: "components/flash/registry.ts",
@@ -86,6 +88,29 @@ export function themeCss(genome: Genome): string {
 ${lines.join("\n")}
 }
 `;
+}
+
+// ---------------------------------------------------------------------------
+// Fallbacks
+// ---------------------------------------------------------------------------
+
+export function fallbacksCss(genome: Genome): string {
+  const added = genome.tokens.filter((t) => t.fallback);
+  if (!added.length) {
+    return `/* ${HEADER} */\n/* The Genome defines every token the starter's components use. */\n`;
+  }
+  const light = added.map((t) => `  --${t.name}: ${t.value};`);
+  const dark = added.filter((t) => t.dark && !t.value.startsWith("var(")).map((t) => `  --${t.name}: ${t.dark};`);
+  return `/* ${HEADER} */
+/*
+ * The starter's components use these tokens and the Genome does not define
+ * them. A colour borrows the Genome's nearest role; the rest are the
+ * starter's defaults. Add them to the Genome in Flash to make them yours.
+ */
+:root {
+${light.join("\n")}
+}
+${dark.length ? `\n.dark {\n${dark.join("\n")}\n}\n` : ""}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -351,6 +376,18 @@ export function agentsBody(genome: Genome): string {
     "Values live in `tokens.css`; `lib/genome/tokens.ts` has them typed for code that needs a value in TypeScript.",
   );
 
+  const filled = t.filter((x) => x.fallback);
+  if (filled.length) {
+    parts.push(
+      "",
+      "### Filled by the starter",
+      "",
+      "The Genome does not define these; `app/genome-fallbacks.css` fills them so the components work. Use them like any token, and propose them to the Genome:",
+      "",
+      list(filled, (x) => `\`${x.name}\` (${x.fallback})`),
+    );
+  }
+
   if (genome.kit) {
     parts.push("", "## The Genome's own guidance", "", "Read `genome/kit.md` before building a new screen. It is Flash's kit for this system: roles, scales, composition and the team's house guidance.");
   }
@@ -388,19 +425,27 @@ export interface GenerateResult {
   written: string[];
   unchanged: string[];
   report: RegistryReport;
+  /** Tokens the starter filled because the Genome lacks them. */
+  filled: string[];
 }
 
 export function generate(root: string, genome: Genome): GenerateResult {
   const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), "utf8") : null);
   const outputs: [string, string][] = [
     [GENERATED.theme, themeCss(genome)],
+    [GENERATED.fallbacks, fallbacksCss(genome)],
     [GENERATED.tokens, tokensTs(genome)],
     [GENERATED.fonts, fontsTs(genome)],
     [GENERATED.registry, registryTs(genome)],
     [GENERATED.agents, withGeneratedBlock(read(GENERATED.agents), `Building on the ${genome.name} Genome`, agentsBody(genome))],
     [GENERATED.claude, withGeneratedBlock(read(GENERATED.claude), "Claude Code in this project", claudeBody(genome))],
   ];
-  const result: GenerateResult = { written: [], unchanged: [], report: registryReport(genome) };
+  const result: GenerateResult = {
+    written: [],
+    unchanged: [],
+    report: registryReport(genome),
+    filled: genome.tokens.filter((t) => t.fallback).map((t) => t.name),
+  };
   for (const [path, content] of outputs) {
     if (read(path) === content) {
       result.unchanged.push(path);
