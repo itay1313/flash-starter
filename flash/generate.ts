@@ -103,7 +103,7 @@ export function fallbacksCss(genome: Genome): string {
     return `/* ${HEADER} */\n/* The Genome defines every token the starter's components use. */\n`;
   }
   const light = added.map((t) => `  --${t.name}: ${t.value};`);
-  const dark = added.filter((t) => t.dark && !t.value.startsWith("var(")).map((t) => `  --${t.name}: ${t.dark};`);
+  const dark = added.filter((t) => t.dark && t.dark !== t.value).map((t) => `  --${t.name}: ${t.dark};`);
   return `/* ${HEADER} */
 /*
  * The starter's components use these tokens and the Genome does not define

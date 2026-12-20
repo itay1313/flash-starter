@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { IMPLEMENTED } from "./implemented";
-import { finalValue, parseTokens, themeSlot, type Token } from "./tokens-css";
+import { contrast, finalValue, parseTokens, resolveValue, themeSlot, type Token } from "./tokens-css";
 
 export interface GenomeComponent {
   id: string;
@@ -173,6 +173,67 @@ export function withFallbacks(pulled: Token[], defaults: Token[]): Token[] {
   return [...pulled, ...added];
 }
 
+/** Where accent text sits: the page, surfaces and an accent Badge. */
+const ACCENT_TEXT_GROUNDS = ["background", "surface", "surface-raised", "accent-subtle"];
+const AA = 4.5;
+
+/**
+ * A borrowed `accent-text` (the Genome's primary used as text) can be too
+ * faint for small type, such as an eyebrow or a Badge. In each mode this picks
+ * the nearest step of the same ramp that reaches WCAG AA on every ground it
+ * sits on. A Genome's own accent-text is never changed.
+ */
+export function readableAccentText(tokens: Token[]): Token[] {
+  const i = tokens.findIndex((t) => t.name === "accent-text" && t.fallback);
+  if (i < 0) return tokens;
+  const byName = new Map(tokens.map((t) => [t.name, t]));
+  const modes = {
+    light: (n: string) => byName.get(n)?.value,
+    dark: (n: string) => {
+      const t = byName.get(n);
+      return t?.dark ?? t?.value;
+    },
+  };
+  const pick = (lookup: (n: string) => string | undefined): string | undefined => {
+    const grounds = ACCENT_TEXT_GROUNDS.map((g) => lookup(g) && resolveValue(lookup(g)!, lookup)).filter(
+      (g): g is string => Boolean(g),
+    );
+    const readable = (value: string) =>
+      grounds.every((g) => {
+        const c = contrast(resolveValue(value, lookup), g);
+        return Number.isNaN(c) || c >= AA;
+      });
+    // Follow the borrowing chain to the ramp step it lands on, such as primary-500.
+    let v = lookup("accent-text");
+    let step: RegExpExecArray | null = null;
+    for (let k = 0; v && k < 12 && !step; k++) {
+      const m = /^var\(--([a-z0-9-]+)\)$/i.exec(v.trim());
+      if (!m) break;
+      step = /^(.+)-(\d+)$/.exec(m[1]);
+      v = lookup(m[1]);
+    }
+    if (readable("var(--accent-text)") || !step) return undefined;
+    const [, family, n] = step;
+    const candidates = tokens
+      .map((t) => new RegExp(`^${family}-(\\d+)$`).exec(t.name))
+      .filter((m): m is RegExpExecArray => m !== null)
+      .sort((a, b) => Math.abs(Number(a[1]) - Number(n)) - Math.abs(Number(b[1]) - Number(n)));
+    const best = candidates.find((m) => readable(`var(--${m[0]})`));
+    return best ? `var(--${best[0]})` : undefined;
+  };
+  const light = pick(modes.light);
+  const dark = pick(modes.dark);
+  if (!light && !dark) return tokens;
+  const t = tokens[i];
+  const next: Token = {
+    ...t,
+    value: light ?? t.value,
+    dark: dark ?? (light ? t.value : undefined),
+    fallback: `${t.fallback}, a step that reads at AA`,
+  };
+  return tokens.map((x, k) => (k === i ? next : x));
+}
+
 export function loadGenome(root: string): Genome {
   const tokensPath = join(root, PATHS.tokensCss);
   if (!existsSync(tokensPath)) {
@@ -207,7 +268,7 @@ export function loadGenome(root: string): Genome {
   }
   const all =
     source !== "built-in" && existsSync(STARTER_DEFAULTS)
-      ? withFallbacks(tokens, parseTokens(readFileSync(STARTER_DEFAULTS, "utf8")).tokens)
+      ? readableAccentText(withFallbacks(tokens, parseTokens(readFileSync(STARTER_DEFAULTS, "utf8")).tokens))
       : tokens;
   return { name, source, tokens: all, components, kit, darkFirst };
 }

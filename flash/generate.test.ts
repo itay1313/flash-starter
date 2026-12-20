@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { agentsBody, fallbacksCss, generate, modesCss, registryReport, themeCss, tokensTs, webFonts, withGeneratedBlock } from "./generate";
-import { loadGenome } from "./genome";
+import { loadGenome, readableAccentText } from "./genome";
+import { parseTokens } from "./tokens-css";
 
 const builtIn = loadGenome("flash/fixtures/built-in");
 const darkFirst = loadGenome("flash/fixtures/dark-first");
@@ -203,3 +204,38 @@ describe("generate", () => {
     }
   });
 });
+
+describe("readableAccentText", () => {
+  // Shaped like Aurum: primary reads at AA on the page but not on dark surfaces.
+  const css = `:root {
+  --primary-300: #ffb4a3;
+  --primary-400: #ff8367;
+  --primary-500: #e45232;
+  --primary-700: #8a2a14;
+  --primary: var(--primary-500);
+  --background: #ffffff;
+  --surface: #ffffff;
+}
+.dark {
+  --background: #090808;
+  --surface: #23201f;
+}`;
+  const borrowed = (tokens: ReturnType<typeof parseTokens>["tokens"]) => [
+    ...tokens,
+    { name: "accent-text", value: "var(--primary)", group: "color" as const, fallback: "var(--primary)" },
+  ];
+
+  it("moves a borrowed accent-text to the nearest step that reads at AA, per mode", () => {
+    const out = readableAccentText(borrowed(parseTokens(css).tokens));
+    const t = out.find((x) => x.name === "accent-text")!;
+    expect(t.value).toBe("var(--primary-700)");
+    expect(t.dark).toBe("var(--primary-400)");
+    expect(fallbacksCss({ ...builtIn, tokens: out })).toMatch(/\.dark \{[^}]*--accent-text: var\(--primary-400\);/);
+  });
+
+  it("leaves a Genome's own accent-text alone", () => {
+    const own = parseTokens(css + "\n:root { --accent-text: var(--primary); }").tokens;
+    expect(readableAccentText(own)).toBe(own);
+  });
+});
+
