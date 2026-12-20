@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { pull, STARTER_OUTPUTS, type Runner } from "./pull";
+import { linkedGenomeId, pull, STARTER_OUTPUTS, type Runner } from "./pull";
 
 function project(linked?: number): string {
   const root = mkdtempSync(join(tmpdir(), "flash-pull-"));
@@ -56,7 +56,17 @@ describe("flash pull", () => {
     const lines: string[] = [];
     expect(pull({ root: project(), genome: 46, run: g.run, log: (l) => lines.push(l) })).toBe("wrong-genome");
     expect(g.calls).toEqual(["login", "link"]);
-    expect(lines.join("\n")).toContain("Picked (7), not 46. Nothing was pulled.");
+    expect(lines.join("\n")).toContain("Picked (7), not 46. Nothing was pulled and the link is as it was.");
+  });
+
+  it("puts the link back when the pick was wrong, so dev does not pull it", () => {
+    const root = project();
+    const g = fakeGenome({ linkTo: 7 });
+    pull({ root, genome: 46, run: g.run, log: quiet });
+    expect(linkedGenomeId(root)).toBeNull();
+    const linked = project(12);
+    pull({ root: linked, genome: 46, run: fakeGenome({ linkTo: 7 }).run, log: quiet });
+    expect(linkedGenomeId(linked)).toBe(12);
   });
 
   it("links whatever is picked for --link", () => {

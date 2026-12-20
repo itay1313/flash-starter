@@ -91,3 +91,15 @@ describe("the built-in Genome meets WCAG 2.1 AA", () => {
     }
   }
 });
+
+describe("parseTokens: a Genome that splits :root", () => {
+  it("reads every :root block, the later one winning", () => {
+    const { tokens } = parseTokens(`:root { --primary-500: #e45232; --space-2: 8px; }
+@media (min-width: 768px) { :root { --space-2: 12px; } }
+:root { --primary: var(--primary-500); --space-2: 10px; }`);
+    const by = new Map(tokens.map((t) => [t.name, t]));
+    expect(by.get("primary")?.resolved).toBe("#e45232");
+    expect(by.get("space-2")?.value).toBe("10px");
+  });
+});
+

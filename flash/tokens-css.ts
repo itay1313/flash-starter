@@ -47,8 +47,12 @@ export interface ParsedTokens {
 
 const DECLARATION = /--([a-z0-9-]+)\s*:\s*([^;]+);/gi;
 
-/** The body of the first rule whose selector list matches, at the top level of the file. */
+/**
+ * The bodies of every top-level rule whose selector list matches, in order,
+ * so a Genome that splits :root into primitives and roles keeps both.
+ */
 function blockBody(css: string, selector: RegExp): string {
+  const bodies: string[] = [];
   let depth = 0;
   let start = 0;
   for (let i = 0; i < css.length; i++) {
@@ -58,11 +62,15 @@ function blockBody(css: string, selector: RegExp): string {
         const head = css.slice(start, i).replace(/\/\*[\s\S]*?\*\//g, "").trim();
         if (selector.test(head)) {
           let d = 0;
-          for (let j = i; j < css.length; j++) {
+          let j = i;
+          for (; j < css.length; j++) {
             if (css[j] === "{") d++;
-            if (css[j] === "}" && --d === 0) return css.slice(i + 1, j);
+            if (css[j] === "}" && --d === 0) break;
           }
-          return css.slice(i + 1);
+          bodies.push(css.slice(i + 1, j));
+          i = j;
+          start = j + 1;
+          continue;
         }
       }
       depth++;
@@ -73,7 +81,7 @@ function blockBody(css: string, selector: RegExp): string {
       start = i + 1;
     }
   }
-  return "";
+  return bodies.join("\n");
 }
 
 /** Declarations directly in a rule body, skipping nested blocks. */
