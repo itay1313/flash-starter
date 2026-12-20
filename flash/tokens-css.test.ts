@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { contrast, groupOf, parseTokensCss, toPx, toRgb } from "./tokens-css";
+import { contrast, groupOf, parseTokens, parseTokensCss, themeSlot, toPx, toRgb } from "./tokens-css";
 
-const starter = parseTokensCss(readFileSync("tokens.css", "utf8"));
+// The built-in Genome, as shipped: a project that pulls its own keeps these tests meaningful.
+const starter = parseTokensCss(readFileSync("flash/fixtures/built-in/tokens.css", "utf8"));
 const value = (name: string, mode: "light" | "dark" = "light") => {
   const t = starter.find((x) => x.name === name)!;
   return mode === "dark" ? (t.dark ?? t.value) : t.value;
@@ -30,6 +31,37 @@ describe("parseTokensCss", () => {
     expect(toRgb("#abcde")).toBeNull();
     expect(toPx("1.5rem")).toBe(24);
     expect(toPx("clamp(1px, 2vw, 3px)")).toBeNull();
+  });
+});
+
+describe("a Genome written dark first, with aliased roles", () => {
+  const { tokens, darkFirst } = parseTokens(readFileSync("flash/fixtures/dark-first/tokens.css", "utf8"));
+  const tok = (n: string) => tokens.find((t) => t.name === n)!;
+
+  it("reads light from .light and dark from :root", () => {
+    expect(darkFirst).toBe(true);
+    expect(tok("background")).toMatchObject({ value: "var(--neutral-50)", dark: "var(--neutral-950)", resolved: "#f7f7f7" });
+  });
+
+  it("follows var() to group a role as a colour", () => {
+    expect(tok("primary")).toMatchObject({ group: "color", resolved: "#bc2d06" });
+    expect(tok("primary-500").group).toBe("ramp");
+  });
+
+  it("ignores values inside media queries", () => {
+    expect(tok("space-8").value).toBe("32px");
+  });
+
+  it("reads font weights and sizes named font-*", () => {
+    expect(tok("font-light").group).toBe("weight");
+    expect(tok("font-size-lg").group).toBe("type");
+    expect(tok("font-heading").group).toBe("font");
+  });
+
+  it("keys numbered spacing by px", () => {
+    expect(themeSlot(tok("space-8"))).toEqual({ ns: "spacing", key: "32" });
+    expect(themeSlot(tok("font-light"))).toEqual({ ns: "font-weight", key: "light" });
+    expect(themeSlot(tok("line-height-tight"))).toEqual({ ns: "leading", key: "tight" });
   });
 });
 

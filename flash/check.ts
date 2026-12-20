@@ -19,7 +19,7 @@ import { extname, join, relative, sep } from "node:path";
 import type { Genome } from "./genome";
 import { GENERATED } from "./generate";
 import { IMPLEMENTED } from "./implemented";
-import { toPx, toRgb, type Token } from "./tokens-css";
+import { finalValue, themeSlot, toPx, toRgb, type Token } from "./tokens-css";
 
 export type CheckRule =
   | "off-system-color"
@@ -80,64 +80,52 @@ export function uiFiles(root: string, dir = root): string[] {
 // Suggestions
 // ---------------------------------------------------------------------------
 
+interface Sized {
+  key: string;
+  name: string;
+  px: number;
+}
+
 interface Index {
   names: Set<string>;
   colors: { name: string; rgb: [number, number, number] }[];
-  ramps: { name: string; rgb: [number, number, number] }[];
-  space: { key: string; px: number }[];
-  radius: { key: string; px: number }[];
-  type: { key: string; px: number }[];
-  classes: {
-    color: Set<string>;
-    spacing: Set<string>;
-    radius: Set<string>;
-    text: Set<string>;
-    font: Set<string>;
-    shadow: Set<string>;
-    leading: Set<string>;
-    tracking: Set<string>;
-    weight: Set<string>;
-    container: Set<string>;
-    ease: Set<string>;
-  };
+  space: Sized[];
+  radius: Sized[];
+  type: Sized[];
+  /** Theme keys by Tailwind namespace: `spacing` -> {"8", "section"}. */
+  classes: Record<string, Set<string>>;
 }
 
 function indexTokens(tokens: Token[]): Index {
-  const px = (t: Token) => toPx(t.value);
-  const keyed = (list: Token[], prefix: RegExp) =>
-    list
-      .map((t) => ({ key: t.name.replace(prefix, ""), px: px(t) }))
-      .filter((x): x is { key: string; px: number } => x.px !== null);
-  const of = (g: Token["group"]) => tokens.filter((t) => t.group === g);
-  const set = (list: Token[], prefix: RegExp) => new Set(list.map((t) => t.name.replace(prefix, "")));
+  const classes: Record<string, Set<string>> = {};
+  const sized: Record<string, Sized[]> = { spacing: [], radius: [], text: [] };
+  for (const t of tokens) {
+    const slot = themeSlot(t);
+    if (!slot) continue;
+    (classes[slot.ns] ??= new Set()).add(slot.key);
+    if (t.group === "size") (classes.container ??= new Set()).add(slot.key);
+    const px = toPx(finalValue(t));
+    if (px !== null && sized[slot.ns] && !sized[slot.ns].some((x) => x.key === slot.key)) {
+      sized[slot.ns].push({ key: slot.key, name: t.name, px });
+    }
+  }
   return {
     names: new Set(tokens.map((t) => t.name)),
-    colors: of("color").flatMap((t) => {
-      const rgb = toRgb(t.value);
-      return rgb ? [{ name: t.name, rgb }] : [];
-    }),
-    ramps: of("ramp").flatMap((t) => {
-      const rgb = toRgb(t.value);
-      return rgb ? [{ name: t.name, rgb }] : [];
-    }),
-    space: keyed([...of("space"), ...of("size")], /^(space|spacing|size)-/),
-    radius: keyed(of("radius"), /^radius-/),
-    type: keyed(of("type"), /^type-/),
-    classes: {
-      color: set(of("color"), /^/),
-      spacing: set([...of("space"), ...of("size")], /^(space|spacing|size)-/),
-      radius: set(of("radius"), /^radius-/),
-      text: set(of("type"), /^type-/),
-      font: set(of("font"), /^font-/),
-      shadow: set(of("shadow"), /^shadow-/),
-      leading: set(of("leading"), /^leading-/),
-      tracking: set(of("tracking"), /^tracking-/),
-      weight: set(of("weight"), /^weight-/),
-      container: set(of("size"), /^size-/),
-      ease: set(of("ease"), /^ease-/),
-    },
+    colors: tokens
+      .filter((t) => t.group === "color")
+      .flatMap((t) => {
+        const rgb = toRgb(finalValue(t));
+        return rgb ? [{ name: t.name, rgb }] : [];
+      }),
+    space: sized.spacing,
+    radius: sized.radius,
+    type: sized.text,
+    classes,
   };
 }
+
+const has = (index: Index, ns: string, key: string) => index.classes[ns]?.has(key) ?? false;
+const keys = (index: Index, ns: string) => [...(index.classes[ns] ?? [])];
 
 function nearestColor(index: Index, value: string): string {
   const rgb = toRgb(value);
@@ -149,7 +137,7 @@ function nearestColor(index: Index, value: string): string {
   return `\`${best.name}\` (\`bg-${best.name}\` / \`text-${best.name}\` / \`var(--${best.name})\`)`;
 }
 
-function nearest(list: { key: string; px: number }[], px: number): { key: string; px: number } | null {
+function nearest(list: Sized[], px: number): Sized | null {
   // On a tie, the larger step: a value between two steps usually wanted more room.
   return [...list].sort((a, b) => Math.abs(a.px - px) - Math.abs(b.px - px) || b.px - a.px)[0] ?? null;
 }
@@ -159,8 +147,7 @@ function sizeSuggestion(index: Index, px: number, kind: "space" | "radius" | "ty
   const best = nearest(list, px);
   if (!best) return `a ${kind} token`;
   const cls = prefix ? `\`${prefix}-${best.key}\`` : null;
-  const varName = kind === "space" ? (/^\d+$/.test(best.key) ? `space-${best.key}` : `spacing-${best.key}`) : `${kind}-${best.key}`;
-  return `${cls ? `${cls} or ` : ""}\`var(--${varName})\` (${best.px}px)`;
+  return `${cls ? `${cls} or ` : ""}\`var(--${best.name})\` (${best.px}px)`;
 }
 
 // ---------------------------------------------------------------------------
@@ -170,6 +157,9 @@ function sizeSuggestion(index: Index, px: number, kind: "space" | "radius" | "ty
 const SPACING_PREFIXES = "p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y|w|h|min-w|min-h|max-w|max-h|size|top|left|right|bottom|inset|inset-x|inset-y|translate-x|translate-y|scroll-m|scroll-p|basis";
 const COLOR_PREFIXES = "bg|text|border|border-t|border-b|border-l|border-r|border-x|border-y|ring|ring-offset|outline|fill|stroke|from|via|to|divide|decoration|accent|caret|placeholder|shadow";
 const TAILWIND_PALETTE = /^(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(-\d+)?(\/\d+)?$/;
+/** What follows bg-, text-, border- and friends when it is not a colour. */
+const NOT_A_COLOR =
+  /^(transparent|current|inherit|none|center|left|right|justify|start|end|balance|pretty|wrap|nowrap|ellipsis|clip|solid|dashed|dotted|double|hidden|cover|contain|fixed|local|scroll|repeat|no-repeat|auto|inset|[trblxyse]|[trblxyse]-\d+|x|y|collapse|separate|offset-.*|origin-.*|linear-.*|radial-.*|conic-.*|gradient-.*|blend-.*|opacity-.*|clip-.*|spacing-.*|size-.*|position-.*|bottom|top|shadow|sm|md|lg|xl|2xl|inner|upper|lower|capitalize|ellipsis|underline|overline|line-through|ltr|rtl)$/;
 const SIZE_KEYWORDS = new Set(["auto", "full", "screen", "min", "max", "fit", "px", "0", "dvh", "svh", "lvh", "dvw", "1/2", "1/3", "2/3", "1/4", "3/4"]);
 
 /** The class strings on a line: className="...", cn("..."), cva template parts. */
@@ -220,12 +210,28 @@ function checkClass(raw: string, index: Index): Omit<Finding, "file" | "line"> |
         suggestion: `Tailwind's palette is off here. Use a colour role: ${hex ? nearestColor(index, hex) : `\`${prefix}-` + "foreground` / `" + `${prefix}-primary\` / \`${prefix}-muted-foreground\``}`,
       };
     }
+    // A role the components ask for that this Genome's theme has no colour for:
+    // Tailwind would write nothing, and the element would lose its colour.
+    if (
+      !has(index, "color", base) &&
+      !NOT_A_COLOR.test(base) &&
+      !(prefix === "text" && has(index, "text", base)) &&
+      !(prefix === "shadow" && has(index, "shadow", base)) &&
+      !(prefix === "accent") &&
+      !/^\d/.test(base)
+    ) {
+      return {
+        rule: "unknown-class",
+        found: raw,
+        suggestion: `the Genome has no colour \`${base}\`, so this class draws nothing. Use one of its roles: ${keys(index, "color").slice(0, 8).map((c) => `${prefix}-${c}`).join(", ")}`,
+      };
+    }
   }
 
   const spacing = new RegExp(`^(${SPACING_PREFIXES})-(\\d+(?:\\.\\d+)?)$`).exec(neg);
   if (spacing) {
     const [, prefix, n] = spacing;
-    if (!SIZE_KEYWORDS.has(n) && !index.classes.spacing.has(n)) {
+    if (!SIZE_KEYWORDS.has(n) && !has(index, "spacing", n)) {
       return {
         rule: "unknown-class",
         found: raw,
@@ -235,18 +241,18 @@ function checkClass(raw: string, index: Index): Omit<Finding, "file" | "line"> |
   }
 
   const rounded = /^rounded(?:-[trblse]{1,2})?-(.+)$/.exec(neg);
-  if (rounded && !index.classes.radius.has(rounded[1]) && !/^\[/.test(rounded[1])) {
-    return { rule: "unknown-class", found: raw, suggestion: `radius \`${rounded[1]}\` is not in the Genome. Use one of: ${[...index.classes.radius].map((r) => `rounded-${r}`).join(", ")}` };
+  if (rounded && !has(index, "radius", rounded[1]) && !/^\[/.test(rounded[1])) {
+    return { rule: "unknown-class", found: raw, suggestion: `radius \`${rounded[1]}\` is not in the Genome. Use one of: ${keys(index, "radius").map((r) => `rounded-${r}`).join(", ")}` };
   }
 
   const textSize = /^text-(xs|sm|base|lg|xl|\dxl)$/.exec(neg);
   if (textSize) {
-    return { rule: "unknown-class", found: raw, suggestion: `Tailwind's type scale is off here. Use one of: ${[...index.classes.text].map((t) => `text-${t}`).join(", ")}` };
+    return { rule: "unknown-class", found: raw, suggestion: `Tailwind's type scale is off here. Use one of: ${keys(index, "text").map((t) => `text-${t}`).join(", ")}` };
   }
 
   const shadow = /^shadow-(sm|md|lg|xl|2xl|inner)$/.exec(neg);
   if (shadow) {
-    return { rule: "unknown-class", found: raw, suggestion: `Use one of: ${[...index.classes.shadow].map((s) => `shadow-${s}`).join(", ")}` };
+    return { rule: "unknown-class", found: raw, suggestion: `Use one of: ${keys(index, "shadow").map((s) => `shadow-${s}`).join(", ")}` };
   }
   return null;
 }

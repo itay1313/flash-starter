@@ -46,16 +46,24 @@ export function pointOutputs(root: string): boolean {
 }
 
 export function linkedGenomeId(root: string): number | null {
+  return linkedGenome(root)?.id ?? null;
+}
+
+export function linkedGenome(root: string): { id: number; name?: string } | null {
   const path = join(root, PATHS.config);
   if (!existsSync(path)) return null;
-  const id = (JSON.parse(readFileSync(path, "utf8")) as { genomeId?: unknown }).genomeId;
-  return typeof id === "number" ? id : null;
+  const c = JSON.parse(readFileSync(path, "utf8")) as { genomeId?: unknown; name?: unknown };
+  return typeof c.genomeId === "number"
+    ? { id: c.genomeId, name: typeof c.name === "string" ? c.name : undefined }
+    : null;
 }
 
 export interface PullOptions {
   root: string;
   /** Link to this Genome first: sign in, pick it, link, then pull. */
   genome?: number;
+  /** Sign in and link to whichever Genome is picked in the browser. */
+  link?: boolean;
   /** For dev and build: pull when linked, and never fail the build if Flash is unreachable. */
   ifLinked?: boolean;
   run?: Runner;
@@ -69,18 +77,23 @@ export function pull(opts: PullOptions): PullOutcome {
   const log = opts.log ?? ((l: string) => console.log(l));
   const { root } = opts;
 
-  if (opts.genome !== undefined) {
-    log(`Signing in to Flash. In the browser, choose Genome ${opts.genome}.`);
+  if (opts.genome !== undefined || opts.link) {
+    log(
+      opts.genome !== undefined
+        ? `Signing in to Flash. The page lists Genomes by name: pick the one whose editor URL ends in /ds/${opts.genome}/.`
+        : "Signing in to Flash. Pick the Genome this project builds on.",
+    );
     if (!run(["login"], root).ok) return "failed";
     if (!run(["link"], root).ok) return "failed";
-    const linked = linkedGenomeId(root);
-    if (linked !== null && linked !== opts.genome) {
-      log(`The sign-in chose Genome ${linked}, not ${opts.genome}. Run \`pnpm flash pull --genome ${opts.genome}\` again and pick ${opts.genome} in the browser.`);
+    const linked = linkedGenome(root);
+    if (linked) log(`Linked to ${linked.name ?? "Genome"} (${linked.id}).`);
+    if (opts.genome !== undefined && linked && linked.id !== opts.genome) {
+      log(`That is ${linked.name ?? "another Genome"} (${linked.id}), not ${opts.genome}. Nothing was pulled. Run the command again and pick the other one, or \`pnpm flash pull --link\` to keep this one.`);
       return "wrong-genome";
     }
   }
 
-  if (linkedGenomeId(root) === null && opts.genome === undefined) {
+  if (linkedGenomeId(root) === null && opts.genome === undefined && !opts.link) {
     if (!opts.ifLinked) log("Not linked to a Genome in Flash: using the built-in Genome. `pnpm flash pull --genome <id>` pulls yours.");
     return "built-in";
   }

@@ -56,11 +56,38 @@ test.describe("demo site", () => {
     expect(shadow).not.toBe("none");
   });
 
-  test("colours come from tokens.css", async ({ page }) => {
-    const bg = await page.locator("body").evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
-    const button = page.locator('[data-flash-variant="accent"][data-flash-id="button"]').first();
-    const color = await button.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(bg).toBe("#ff3d9a");
-    expect(color).toBe("rgb(255, 61, 154)");
+  test("colours come from the Genome's tokens", async ({ page }) => {
+    const [button, token] = await page.evaluate(() => {
+      const el = document.querySelector('main [data-flash-variant="primary"][data-flash-id="button"]')!;
+      const probe = document.createElement("div");
+      probe.style.background = "var(--primary)";
+      el.parentElement!.appendChild(probe);
+      const out = [getComputedStyle(el).backgroundColor, getComputedStyle(probe).backgroundColor];
+      probe.remove();
+      return out;
+    });
+    expect(button).toBe(token);
+    expect(button).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("a dark section inside a light page reads the dark palette", async ({ page }) => {
+    const [island, darkPage] = await page.evaluate(() => {
+      const root = document.documentElement;
+      const probe = (parent: Element) => {
+        const el = document.createElement("div");
+        el.style.background = "var(--primary)";
+        parent.appendChild(el);
+        const value = getComputedStyle(el).backgroundColor;
+        el.remove();
+        return value;
+      };
+      root.classList.remove("dark");
+      const island = probe(document.querySelector("main .dark")!);
+      root.classList.add("dark");
+      const darkPage = probe(document.body);
+      root.classList.remove("dark");
+      return [island, darkPage];
+    });
+    expect(island).toBe(darkPage);
   });
 });

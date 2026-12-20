@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { check, checkSource } from "./check";
 import { loadGenome } from "./genome";
 
-const genome = loadGenome(".");
+const genome = loadGenome("flash/fixtures/built-in");
 const rules = (file: string, code: string) => checkSource(file, code, genome).map((f) => `${f.rule} ${f.found}`);
 const suggestion = (file: string, code: string) => checkSource(file, code, genome)[0]?.suggestion;
 
 describe("flash check", () => {
   it("finds nothing in the starter itself", () => {
-    const result = check(".", genome);
+    const result = check(".", loadGenome("."));
     expect(result.files).toBeGreaterThan(25);
     expect(result.findings).toEqual([]);
   });
@@ -68,6 +68,12 @@ describe("flash check", () => {
   it("names the Genome component when a library one shares its name", () => {
     const code = `import { Button } from "@mui/material";\nexport const A = () => <Button />;`;
     expect(suggestion("app/x.tsx", code)).toBe(`import Button from "@/components/flash"`);
+  });
+
+  it("flags a colour role this Genome does not have", () => {
+    expect(rules("app/x.tsx", `<div className="bg-brand text-center border-t border-border text-h2 bg-transparent" />`)).toEqual([
+      "unknown-class bg-brand",
+    ]);
   });
 
   it("respects flash-check-ignore", () => {

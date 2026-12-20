@@ -12,7 +12,8 @@ const HELP = `Usage: pnpm flash <command>
 
   generate            Rewrite the generated files from the Genome in this repo
   pull                Pull the latest Genome from Flash, then generate
-    --genome <id>     Sign in and link this project to a Genome first
+    --link            Sign in, pick a Genome in the browser, link this project to it
+    --genome <id>     The same, and stop unless the pick is Genome <id>
     --if-linked       For dev and build: pull only when linked, never fail
   check [files]       Off-system values and unknown components, with what to
                       use instead. No files: every UI file. Exit 1 on a finding
@@ -25,6 +26,9 @@ function runGenerate(root: string, quiet = false): void {
   if (quiet && !result.written.length) return;
   for (const f of result.written) console.log(`  wrote ${f}`);
   if (!quiet && result.unchanged.length) console.log(`  ${result.unchanged.length} generated files already current`);
+  if (result.filled.length) {
+    console.log(`  note: the Genome lacks ${result.filled.length} tokens the components use; app/genome-fallbacks.css fills them (listed in AGENTS.md)`);
+  }
   for (const c of result.report.missing) console.log(`  note: ${c.name} is in the Genome and not drawn yet (listed in AGENTS.md)`);
   for (const u of result.report.unstyledVariants) {
     console.log(`  note: ${u.component} has no recipe for ${u.variants.join(", ")} (listed in AGENTS.md)`);
@@ -64,7 +68,7 @@ export function main(argv: string[], root = process.cwd()): number {
       runGenerate(root, true);
       return 0;
     }
-    const outcome = pull({ root, genome: id ? Number(id) : undefined, ifLinked: flag("--if-linked") });
+    const outcome = pull({ root, genome: id ? Number(id) : undefined, link: flag("--link"), ifLinked: flag("--if-linked") });
     if (outcome === "failed" || outcome === "wrong-genome") return 1;
     runGenerate(root, flag("--if-linked"));
     return 0;

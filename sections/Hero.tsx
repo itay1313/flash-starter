@@ -24,7 +24,7 @@ export function Hero({ eyebrow, title, body, primary, secondary, terminal }: Her
               {body}
             </Text>
             <Stack direction="row" gap={12} wrap className="pt-8">
-              <Button href={primary.href} variant="accent" size="lg">
+              <Button href={primary.href} variant="primary" size="lg">
                 {primary.label}
               </Button>
               <Button href={secondary.href} variant="secondary" size="lg">

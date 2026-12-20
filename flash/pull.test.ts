@@ -56,7 +56,13 @@ describe("flash pull", () => {
     const lines: string[] = [];
     expect(pull({ root: project(), genome: 46, run: g.run, log: (l) => lines.push(l) })).toBe("wrong-genome");
     expect(g.calls).toEqual(["login", "link"]);
-    expect(lines.join("\n")).toContain("chose Genome 7, not 46");
+    expect(lines.join("\n")).toContain("Picked (7), not 46. Nothing was pulled.");
+  });
+
+  it("links whatever is picked for --link", () => {
+    const g = fakeGenome({ linkTo: 7 });
+    expect(pull({ root: project(), link: true, run: g.run, log: quiet })).toBe("pulled");
+    expect(g.calls).toEqual(["login", "link", "pull"]);
   });
 
   it("never fails dev or build when Flash is unreachable", () => {

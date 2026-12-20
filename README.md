@@ -26,7 +26,8 @@ Then open the folder in Claude Code and ask for a page. It reads `CLAUDE.md`, bu
 | --- | --- |
 | `pnpm dev`, `pnpm build` | Pull first when the project is linked to Flash, then run. Offline, they use the Genome files in the repo. `FLASH_PULL=0` skips the pull. |
 | `pnpm flash pull` | Pull the latest Genome from Flash, then generate. |
-| `pnpm flash pull --genome <id>` | Sign in to Flash, link this project to that Genome, pull it. |
+| `pnpm flash pull --link` | Sign in to Flash, pick a Genome in the browser, link this project to it, pull it. |
+| `pnpm flash pull --genome <id>` | The same, and stop before pulling unless the pick is that Genome. |
 | `pnpm flash generate` | Rewrite the generated files from the Genome in the repo. |
 | `pnpm flash check [files]` | Off-system values and unknown components. Exit 1 on a finding. `--json` for tools. |
 | `pnpm test` | Unit tests for pull, generate and check, and WCAG contrast of the Genome's colour pairs. |
@@ -46,11 +47,21 @@ genome/kit.md                 Flash's guidance for agents (from a linked Genome)
 app/genome-theme.css          Tailwind theme: palette, spacing, radii, type all from the Genome
 lib/genome/tokens.ts          the same tokens as a typed object
 lib/genome/fonts.ts           where the Genome's fonts load from
+app/genome-fallbacks.css      tokens the components need and this Genome lacks
+app/genome-modes.css          light on :root and dark on .dark, whatever the Genome's default
 components/flash/registry.ts  component ids and variant types
 AGENTS.md, CLAUDE.md          guidance between generated markers; your notes outside them stay
 ```
 
 `tokens.css` is the contract. Any Genome in Flash pulls into the same shape, so the starter works with every system: the colour roles become `bg-*` and `text-*`, `space-16` becomes `p-16`, `radius-card` becomes `rounded-card`, `type-h2` becomes `text-h2`.
+
+Any Genome, not just the built-in one:
+
+- **Roles written as references** (`--primary: var(--primary-500)`) are followed to their value.
+- **Numbered spacing and radius are keyed by px**, so `gap-8` is 8px whether the Genome calls that step `space-8` or `space-2`.
+- **Dark-first Genomes** (dark on `:root`, light under `.light`) are restated as light on `:root` and dark on `.dark` in `app/genome-modes.css`, and the site opens dark unless the reader prefers light.
+- **What a Genome lacks** is filled in `app/genome-fallbacks.css`: a missing colour or face borrows the Genome's nearest one (`accent` from `primary`, `font-text` from `font-body`), anything else takes the starter default. AGENTS.md lists every fill so it can be proposed back to the Genome.
+- **Component names** match without regard to case (`button` is Button).
 
 Tailwind's own palette and scales are switched off. `bg-blue-500` and `p-3` produce no CSS here, so an agent that reaches for them gets nothing on screen and a finding from the check.
 
