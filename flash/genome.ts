@@ -5,7 +5,9 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseTokensCss, type Token } from "./tokens-css";
+import { fileURLToPath } from "node:url";
+import { IMPLEMENTED } from "./implemented";
+import { finalValue, parseTokens, themeSlot, type Token } from "./tokens-css";
 
 export interface GenomeComponent {
   id: string;
@@ -27,6 +29,8 @@ export interface Genome {
   components: GenomeComponent[];
   /** genome/kit.md when the pull wrote one: Flash's own guidance for agents. */
   kit?: string;
+  /** tokens.css keeps dark mode on :root and light under .light. */
+  darkFirst: boolean;
 }
 
 export const PATHS = {
@@ -34,9 +38,18 @@ export const PATHS = {
   components: "genome/components.json",
   kit: "genome/kit.md",
   builtIn: "genome/built-in.json",
-  defaults: "genome/starter-defaults.css",
   config: "genome.config.json",
 } as const;
+
+/** What the starter's components need from any Genome, shipped with the starter. */
+export const STARTER_DEFAULTS = fileURLToPath(new URL("../genome/starter-defaults.css", import.meta.url));
+
+/** The starter's own name for a component, matched without regard to case: `button` is Button. */
+function componentName(raw: string): string {
+  const clean = raw.replace(/[^A-Za-z0-9]/g, "");
+  const known = Object.keys(IMPLEMENTED).find((k) => k.toLowerCase() === clean.toLowerCase());
+  return known ?? clean.charAt(0).toUpperCase() + clean.slice(1);
+}
 
 function slug(name: string): string {
   return name
@@ -75,7 +88,7 @@ export function normalizeComponents(raw: unknown): GenomeComponent[] {
         : [];
     out.push({
       id: typeof c.id === "string" && c.id ? slug(c.id) : slug(c.name),
-      name: c.name.replace(/[^A-Za-z0-9]/g, ""),
+      name: componentName(c.name),
       category: typeof c.category === "string" ? c.category : undefined,
       description: typeof c.description === "string" ? c.description : undefined,
       variants: names(c.variants),
@@ -117,6 +130,10 @@ export const COLOR_ALIASES: Record<string, string[]> = {
   "success-foreground": ["background"],
   "warning-foreground": ["background"],
   "destructive-foreground": ["background"],
+  // Not colours, but borrowed the same way: a Genome's own faces beat the starter's.
+  "font-text": ["font-body", "font-sans", "font-primary", "font-base"],
+  "font-heading": ["font-display", "font-headline", "font-sans", "font-primary"],
+  "font-mono": ["font-code"],
 };
 
 /**
@@ -126,17 +143,25 @@ export const COLOR_ALIASES: Record<string, string[]> = {
  */
 export function withFallbacks(pulled: Token[], defaults: Token[]): Token[] {
   const have = new Map(pulled.map((t) => [t.name, t]));
+  const slots = new Set(
+    pulled.map((t) => themeSlot(t)).filter((x) => x !== null).map((x) => `${x.ns}:${x.key}`),
+  );
   const added: Token[] = [];
   for (const d of defaults) {
-    if (have.has(d.name) || d.group === "ramp") continue;
-    if (d.group === "color") {
+    if (d.group === "ramp") continue;
+    const slot = themeSlot(d);
+    // Filled already when the Genome has a token in the same place, under any name.
+    if (slot ? slots.has(`${slot.ns}:${slot.key}`) : have.has(d.name)) continue;
+    if (d.group === "color" || d.group === "font") {
       const alias = (COLOR_ALIASES[d.name] ?? []).find((a) => have.has(a));
       if (alias) {
-        added.push({ name: d.name, value: `var(--${alias})`, group: "color", fallback: `var(--${alias})` });
+        added.push({ name: d.name, value: `var(--${alias})`, resolved: finalValue(have.get(alias)!), group: d.group, fallback: `var(--${alias})` });
         continue;
       }
     }
-    added.push({ ...d, fallback: "starter default" });
+    // A name the Genome uses for something else stays the Genome's.
+    const name = have.has(d.name) ? `starter-${d.name}` : d.name;
+    added.push({ ...d, name, fallback: "starter default" });
   }
   // Ramp steps a default reads, such as shadows mixing var(--neutral-1000).
   const needs = new Set(
@@ -155,7 +180,7 @@ export function loadGenome(root: string): Genome {
       `No ${PATHS.tokensCss} in ${root}. Run \`pnpm flash pull\` to pull the Genome first.`,
     );
   }
-  const tokens = parseTokensCss(readFileSync(tokensPath, "utf8"));
+  const { tokens, darkFirst } = parseTokens(readFileSync(tokensPath, "utf8"));
   const componentsPath = join(root, PATHS.components);
   const components = existsSync(componentsPath)
     ? normalizeComponents(JSON.parse(readFileSync(componentsPath, "utf8")))
@@ -180,10 +205,9 @@ export function loadGenome(root: string): Genome {
     const meta = JSON.parse(readFileSync(join(root, PATHS.builtIn), "utf8")) as { name?: string };
     name = meta.name ?? name;
   }
-  const defaultsPath = join(root, PATHS.defaults);
   const all =
-    source !== "built-in" && existsSync(defaultsPath)
-      ? withFallbacks(tokens, parseTokensCss(readFileSync(defaultsPath, "utf8")))
+    source !== "built-in" && existsSync(STARTER_DEFAULTS)
+      ? withFallbacks(tokens, parseTokens(readFileSync(STARTER_DEFAULTS, "utf8")).tokens)
       : tokens;
-  return { name, source, tokens: all, components, kit };
+  return { name, source, tokens: all, components, kit, darkFirst };
 }

@@ -42,7 +42,7 @@ Sections in `sections/`: Hero, Features, Logos, Testimonials, Pricing, Faq, Cta,
 - **Radius** (`rounded-*`): `0`, `4`, `8`, `12`, `16`, `24`, `full`, `button`, `input`, `card`, `badge`
 - **Type sizes** (`text-*`): `display`, `h1`, `h2`, `h3`, `h4`, `body-1`, `body-2`, `label`, `caption`, `overline`
 - **Fonts** (`font-*`): `heading`, `text`, `mono`
-- **Leading, tracking, weight**: `leading-tight`, `leading-snug`, `leading-normal`, `tracking-tight`, `tracking-snug`, `tracking-normal`, `tracking-wide`, `font-regular`, `font-medium`, `font-bold`
+- **Leading** (`leading-*`): `tight`, `snug`, `normal`; **tracking** (`tracking-*`): `tight`, `snug`, `normal`, `wide`; **weight** (`font-*`): `regular`, `medium`, `bold`
 - **Shadows** (`shadow-*`): `0`, `1`, `2`, `3`, `focus`, `card`
 
 Values live in `tokens.css`; `lib/genome/tokens.ts` has them typed for code that needs a value in TypeScript.

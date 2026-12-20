@@ -1,0 +1,5 @@
+[
+  { "id": "button", "name": "button", "category": "actions", "variants": [], "states": ["default"] },
+  { "id": "card", "name": "card", "category": "containers", "variants": [] },
+  { "id": "navbar", "name": "navbar", "variants": [] }
+]

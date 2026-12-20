@@ -1,0 +1,168 @@
+[
+  {
+    "id": "button",
+    "name": "Button",
+    "category": "actions",
+    "description": "The one control that starts an action or goes somewhere. Renders a link when it has href.",
+    "variants": ["primary", "secondary", "ghost", "accent"],
+    "sizes": ["sm", "md", "lg"],
+    "states": ["default", "hover", "pressed", "focus", "disabled"],
+    "props": {
+      "variant": "primary | secondary | ghost | accent",
+      "size": "sm | md | lg",
+      "href": "string, renders a link",
+      "disabled": "boolean"
+    },
+    "usage": {
+      "use": "One primary per view for the main action. Secondary beside it for the alternative. Accent only for a single highlight moment, such as the hero.",
+      "avoid": "Two primary buttons side by side. A Button for navigation inside running text: use TextLink."
+    }
+  },
+  {
+    "id": "text-link",
+    "name": "TextLink",
+    "category": "actions",
+    "description": "An inline link inside text or a footer list.",
+    "variants": ["default", "muted"],
+    "states": ["default", "hover", "focus"],
+    "props": { "variant": "default | muted", "href": "string" },
+    "usage": {
+      "use": "Links inside sentences, footer columns and navigation lists.",
+      "avoid": "Calls to action: use Button."
+    }
+  },
+  {
+    "id": "badge",
+    "name": "Badge",
+    "category": "feedback",
+    "description": "A short label that names a status or a category.",
+    "variants": ["neutral", "accent", "success", "warning"],
+    "states": ["default"],
+    "props": { "variant": "neutral | accent | success | warning" },
+    "usage": {
+      "use": "One or two words above a heading, or a plan tag such as Popular.",
+      "avoid": "Sentences, or anything a person can click."
+    }
+  },
+  {
+    "id": "card",
+    "name": "Card",
+    "category": "layout",
+    "description": "A surface that groups one idea: a feature, a quote, a plan.",
+    "variants": ["outline", "filled", "raised", "inverted"],
+    "states": ["default", "hover"],
+    "props": { "variant": "outline | filled | raised | inverted", "as": "div | article | li" },
+    "usage": {
+      "use": "Repeating items in a Grid. Inverted for the one item that must stand out.",
+      "avoid": "Cards inside cards. A card around a whole section."
+    }
+  },
+  {
+    "id": "input",
+    "name": "Input",
+    "category": "forms",
+    "description": "A single line text field with a visible label and an optional hint or error.",
+    "variants": ["default", "error"],
+    "states": ["default", "hover", "focus", "disabled", "error"],
+    "props": { "label": "string, always required", "hint": "string", "error": "string", "hideLabel": "boolean, keeps the label for screen readers" },
+    "usage": {
+      "use": "Email capture in a CTA, any form field.",
+      "avoid": "A placeholder as the only label."
+    }
+  },
+  {
+    "id": "accordion",
+    "name": "Accordion",
+    "category": "disclosure",
+    "description": "A list of questions whose answers open in place. Built on details and summary, so it works with the keyboard and without JavaScript.",
+    "variants": ["default"],
+    "states": ["closed", "open", "focus"],
+    "props": { "items": "{ question: string; answer: ReactNode }[]" },
+    "usage": {
+      "use": "FAQ, long lists of secondary detail.",
+      "avoid": "Hiding content every reader needs."
+    }
+  },
+  {
+    "id": "avatar",
+    "name": "Avatar",
+    "category": "media",
+    "description": "A person's initials in a circle, or their photo when given.",
+    "variants": ["neutral", "accent"],
+    "states": ["default"],
+    "props": { "name": "string", "src": "string, optional photo" },
+    "usage": {
+      "use": "Testimonials, team lists, comments.",
+      "avoid": "Logos of companies: use Text in a Logos row."
+    }
+  },
+  {
+    "id": "heading",
+    "name": "Heading",
+    "category": "typography",
+    "description": "Every title on the page. Level sets the HTML element, size sets the look, so outline and design stay independent.",
+    "variants": ["display", "h1", "h2", "h3", "h4"],
+    "states": ["default"],
+    "props": { "level": "1 | 2 | 3 | 4", "size": "display | h1 | h2 | h3 | h4", "balance": "boolean" },
+    "usage": {
+      "use": "One level 1 per page. Section titles at level 2.",
+      "avoid": "Choosing a level for its size: pass size instead."
+    }
+  },
+  {
+    "id": "text",
+    "name": "Text",
+    "category": "typography",
+    "description": "Body copy, captions, overlines and code.",
+    "variants": ["body-1", "body-2", "label", "caption", "overline", "mono"],
+    "states": ["default"],
+    "props": { "variant": "body-1 | body-2 | label | caption | overline | mono", "tone": "default | muted | accent", "as": "p | span | div | li | blockquote | figcaption | cite | dt | dd" },
+    "usage": {
+      "use": "All running text. Overline with tone accent for the eyebrow above a section title.",
+      "avoid": "Titles: use Heading."
+    }
+  },
+  {
+    "id": "container",
+    "name": "Container",
+    "category": "layout",
+    "description": "Centres content at the page width with the page gutter.",
+    "variants": ["page", "prose"],
+    "states": ["default"],
+    "props": { "width": "page | prose" },
+    "usage": { "use": "Inside every Section.", "avoid": "Nesting two containers." }
+  },
+  {
+    "id": "section",
+    "name": "Section",
+    "category": "layout",
+    "description": "A full width band of the page with the section rhythm above and below.",
+    "variants": ["default", "surface", "inverted"],
+    "states": ["default"],
+    "props": { "tone": "default | surface | inverted", "labelledBy": "id of the section's heading" },
+    "usage": {
+      "use": "The outer element of every marketing section. Alternate default and surface to separate bands.",
+      "avoid": "Two inverted sections next to each other."
+    }
+  },
+  {
+    "id": "stack",
+    "name": "Stack",
+    "category": "layout",
+    "description": "Puts children in a row or column with a gap from the spacing scale.",
+    "variants": ["column", "row"],
+    "states": ["default"],
+    "props": { "direction": "column | row", "gap": "a space token: 4 | 8 | 12 | 16 | 24 | 32 | 48 | 64", "align": "start | center | end | stretch", "justify": "start | center | between | end", "wrap": "boolean" },
+    "usage": { "use": "Any vertical or horizontal run of elements.", "avoid": "Margins between siblings." }
+  },
+  {
+    "id": "grid",
+    "name": "Grid",
+    "category": "layout",
+    "description": "A responsive grid that drops to one column on small screens.",
+    "variants": ["2", "3", "4"],
+    "states": ["default"],
+    "props": { "columns": "2 | 3 | 4", "gap": "a space token" },
+    "usage": { "use": "Feature cards, plans, testimonials, logos.", "avoid": "Page layout with uneven columns." }
+  }
+]

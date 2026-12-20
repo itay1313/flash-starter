@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "../tokens.css";
 @import "./genome-fallbacks.css";
+@import "./genome-modes.css";
 @import "./genome-theme.css";
 
 /*

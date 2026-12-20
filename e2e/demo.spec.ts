@@ -56,11 +56,17 @@ test.describe("demo site", () => {
     expect(shadow).not.toBe("none");
   });
 
-  test("colours come from tokens.css", async ({ page }) => {
-    const bg = await page.locator("body").evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
-    const button = page.locator('[data-flash-variant="accent"][data-flash-id="button"]').first();
-    const color = await button.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(bg).toBe("#ff3d9a");
-    expect(color).toBe("rgb(255, 61, 154)");
+  test("colours come from the Genome's tokens", async ({ page }) => {
+    const [button, token] = await page.evaluate(() => {
+      const el = document.querySelector('[data-flash-variant="accent"][data-flash-id="button"]')!;
+      const probe = document.createElement("div");
+      probe.style.background = "var(--accent)";
+      el.parentElement!.appendChild(probe);
+      const out = [getComputedStyle(el).backgroundColor, getComputedStyle(probe).backgroundColor];
+      probe.remove();
+      return out;
+    });
+    expect(button).toBe(token);
+    expect(button).not.toBe("rgba(0, 0, 0, 0)");
   });
 });

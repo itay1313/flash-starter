@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { genome } from "@/components/flash/registry";
 import { fontStylesheet } from "@/lib/genome/fonts";
 import "./globals.css";
 
@@ -8,8 +9,14 @@ export const metadata: Metadata = {
   description: "A Next.js starter for Claude Code, built on a Flash Genome.",
 };
 
-/** Follows the reader's light or dark preference before the first paint. */
-const colorScheme = `try{if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark')}catch(e){}`;
+/**
+ * Picks light or dark before the first paint: the reader's preference, and
+ * the Genome's own default when the reader has none.
+ */
+const colorScheme =
+  genome.defaultMode === "dark"
+    ? `try{if(!matchMedia('(prefers-color-scheme: light)').matches)document.documentElement.classList.add('dark')}catch(e){}`
+    : `try{if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark')}catch(e){}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

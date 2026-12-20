@@ -2,7 +2,7 @@
 // Each component's id is its node in the Genome. Components put it on their
 // root element as data-flash-id, so a tool can go from the page to the graph.
 
-export const genome = {"name":"Flash Starter","source":"built-in"} as const;
+export const genome: { name: string; source: string; defaultMode: "light" | "dark" } = {"name":"Flash Starter","source":"built-in","defaultMode":"light"};
 
 export const registry = {
   Button: {"id":"button","inGenome":true,"variants":["primary","secondary","ghost","accent"],"sizes":["sm","md","lg"],"states":["default","hover","pressed","focus","disabled"]},
