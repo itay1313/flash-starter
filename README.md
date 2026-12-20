@@ -26,7 +26,8 @@ Then open the folder in Claude Code and ask for a page. It reads `CLAUDE.md`, bu
 | --- | --- |
 | `pnpm dev`, `pnpm build` | Pull first when the project is linked to Flash, then run. Offline, they use the Genome files in the repo. `FLASH_PULL=0` skips the pull. |
 | `pnpm flash pull` | Pull the latest Genome from Flash, then generate. |
-| `pnpm flash pull --genome <id>` | Sign in to Flash, link this project to that Genome, pull it. |
+| `pnpm flash pull --link` | Sign in to Flash, pick a Genome in the browser, link this project to it, pull it. |
+| `pnpm flash pull --genome <id>` | The same, and stop before pulling unless the pick is that Genome. |
 | `pnpm flash generate` | Rewrite the generated files from the Genome in the repo. |
 | `pnpm flash check [files]` | Off-system values and unknown components. Exit 1 on a finding. `--json` for tools. |
 | `pnpm test` | Unit tests for pull, generate and check, and WCAG contrast of the Genome's colour pairs. |
