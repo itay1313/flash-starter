@@ -90,4 +90,16 @@ test.describe("demo site", () => {
     });
     expect(island).toBe(darkPage);
   });
+
+  test("on a phone the links open from Menu, by keyboard", async ({ page }, info) => {
+    test.skip(info.project.name !== "phone", "the Menu button shows on narrow screens only");
+    const menu = page.locator("summary", { hasText: "Menu" });
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    const pricing = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Pricing" });
+    await expect(pricing).toBeVisible();
+    const box = (await pricing.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(24);
+  });
 });
+
