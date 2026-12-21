@@ -18,6 +18,8 @@ export const registry = {
   Section: {"id":"section","inGenome":true,"variants":["default","surface","inverted"],"sizes":[],"states":["default"]},
   Stack: {"id":"stack","inGenome":true,"variants":["column","row"],"sizes":[],"states":["default"]},
   Grid: {"id":"grid","inGenome":true,"variants":["2","3","4"],"sizes":[],"states":["default"]},
+  CommandLine: {"id":"command-line","inGenome":true,"variants":["default"],"sizes":[],"states":["default","copied","focus"]},
+  Proof: {"id":"proof","inGenome":true,"variants":["default"],"sizes":[],"states":["default","hover"]},
 } as const;
 
 export type ButtonVariant = (typeof registry.Button.variants)[number];
@@ -33,6 +35,8 @@ export type ContainerVariant = (typeof registry.Container.variants)[number];
 export type SectionVariant = (typeof registry.Section.variants)[number];
 export type StackVariant = (typeof registry.Stack.variants)[number];
 export type GridVariant = (typeof registry.Grid.variants)[number];
+export type CommandLineVariant = (typeof registry.CommandLine.variants)[number];
+export type ProofVariant = (typeof registry.Proof.variants)[number];
 export type ButtonSize = (typeof registry.Button.sizes)[number];
 
 /** In the Genome, not drawn by this starter yet. Build them from tokens. */

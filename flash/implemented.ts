@@ -52,4 +52,7 @@ export const IMPLEMENTED: Record<string, Implementation> = {
   },
   Stack: { id: "stack", file: "components/flash/Stack.tsx", variants: ["column", "row"] },
   Grid: { id: "grid", file: "components/flash/Grid.tsx", variants: ["2", "3", "4"] },
+  // Built for the starter's own page; not in the built-in Genome's catalogue yet.
+  CommandLine: { id: "command-line", file: "components/flash/CommandLine.tsx", variants: ["default"] },
+  Proof: { id: "proof", file: "components/flash/Proof.tsx", variants: ["default"] },
 };

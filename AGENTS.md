@@ -7,12 +7,13 @@ The Genome is the source. Pull it, never copy values out of it. Generated files 
 
 ## Build on the system
 
-1. Compose pages from `components/flash` and `sections/`. Import from `@/components/flash`.
+1. A new page starts from the Genome's world, not from a template: run the `/compose-page` skill (`.claude/skills/compose-page/SKILL.md`). Build it from `components/flash`, imported from `@/components/flash`, and the effects in `components/flash/fx` (catalogue in its README).
 2. Style with the Genome's Tailwind classes or `var(--token)`. Never a hex, rgb, px or rem literal, never an arbitrary value such as `p-[13px]`. Tailwind's default palette and spacing are switched off, so `bg-blue-500` and `p-3` do not exist.
 3. Pick colours by role (`bg-surface`, `text-muted-foreground`), not by ramp step.
 4. A component the Genome lacks: build it in `components/flash/` from tokens only, give its root `data-flash-id`, add it to `flash/implemented.ts`, and say so in your reply so the team can push it to the Genome.
 5. Every interactive element keeps a visible focus ring (`focus-visible:shadow-focus`), every field a label, every image an alt. Text meets WCAG 2.1 AA contrast; the role pairs (`foreground` on `background`, `primary-foreground` on `primary`) already do.
 6. Run `pnpm flash check` before you finish. It lists every off-system value and unknown component with the token or component to use instead. Fix them all.
+7. On the system is not the same as good. To review or polish a page that exists, run the `/review-design` skill: it scores the page from `pnpm flash look` screenshots against DESIGN.md and fixes the worst first.
 
 ## Components
 
@@ -31,8 +32,10 @@ The Genome is the source. Pull it, never copy values out of it. Generated files 
 | `Section` | default, surface, inverted | The outer element of every marketing section. Alternate default and surface to separate bands. | Two inverted sections next to each other. |
 | `Stack` | column, row | Any vertical or horizontal run of elements. | Margins between siblings. |
 | `Grid` | 2, 3, 4 | Feature cards, plans, testimonials, logos. | Page layout with uneven columns. |
+| `CommandLine` | default | The one command that starts the reader off, in a hero or a closing band. | Long scripts or several commands: use a code block. |
+| `Proof` | default | Showing real pages built on the system, at two different sizes side by side. | Decorative pictures, or a grid of equal shots. |
 
-Sections in `sections/`: Hero, Features, Logos, Testimonials, Pricing, Faq, Cta, Footer. Each takes its copy as props; reuse them before writing a new band.
+`sections/` holds the built-in demo's bands (Hero, Features, Logos, Testimonials, Pricing, Faq, Cta, Footer). They show the components at work; a page for your product is composed with `/compose-page`, not assembled from them.
 
 ## Tokens
 
@@ -53,6 +56,7 @@ Values live in `tokens.css`; `lib/genome/tokens.ts` has them typed for code that
 - `pnpm flash check [files]`: off-system values and unknown components, with what to use instead
 - `pnpm flash pull`: the latest Genome from Flash, then `generate`
 - `pnpm flash generate`: rewrite the generated files from the pulled Genome
+- `pnpm flash look [url]`: screenshots at 390 and 1280 px in light and dark, an axe AA pass and a check for anything wider than the phone, against the running site
 - `pnpm test`: unit tests; `pnpm e2e`: the demo site in a browser
 <!-- flash:generated:end -->
 

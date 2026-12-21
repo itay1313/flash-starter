@@ -19,9 +19,9 @@ const repo = "https://github.com/itay1313/flash-starter";
 export const header: HeaderProps = {
   brand: "Flash Starter",
   links: [
+    { label: "Examples", href: "#examples" },
     { label: "How it works", href: "#how" },
-    { label: "Pricing", href: "#pricing" },
-    { label: "FAQ", href: "#faq" },
+    { label: "GitHub", href: repo },
   ],
   action: { label: "Start a project", href: "#start" },
 };
@@ -178,9 +178,8 @@ export const footer: FooterProps = {
     {
       title: "Product",
       links: [
+        { label: "Examples", href: "#examples" },
         { label: "How it works", href: "#how" },
-        { label: "Pricing", href: "#pricing" },
-        { label: "FAQ", href: "#faq" },
       ],
     },
     {

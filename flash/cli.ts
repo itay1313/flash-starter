@@ -6,6 +6,7 @@ import { relative, resolve } from "node:path";
 import { check, formatFindings } from "./check";
 import { generate } from "./generate";
 import { loadGenome } from "./genome";
+import { formatLook, look } from "./look";
 import { pull } from "./pull";
 
 const HELP = `Usage: pnpm flash <command>
@@ -19,6 +20,9 @@ const HELP = `Usage: pnpm flash <command>
                       use instead. No files: every UI file. Exit 1 on a finding
     --json            Print the findings as JSON
     --hook            Claude Code hook mode: read the edited file from stdin
+  look [url]          Screenshots at 390 and 1280 px in light and dark, an axe
+                      AA pass and an overflow check, against the running site
+                      (default http://localhost:3000). Pictures go to .look/
 `;
 
 function runGenerate(root: string, quiet = false): void {
@@ -45,7 +49,7 @@ function hookFile(root: string): string | null {
   }
 }
 
-export function main(argv: string[], root = process.cwd()): number {
+export function main(argv: string[], root = process.cwd()): number | Promise<number> {
   const [command, ...rest] = argv;
   const flag = (name: string) => rest.includes(name);
   const value = (name: string) => {
@@ -91,8 +95,24 @@ export function main(argv: string[], root = process.cwd()): number {
     return result.findings.length ? 1 : 0;
   }
 
+  if (command === "look") {
+    const url = rest.find((a) => !a.startsWith("--")) ?? "http://localhost:3000";
+    return look(url, root).then(
+      (results) => {
+        console.log(formatLook(results));
+        return results.some((r) => r.axe.length || r.overflow.length) ? 1 : 0;
+      },
+      (error: unknown) => {
+        console.error(`Could not open ${url}. Start the site first (pnpm dev or pnpm start). ${String(error)}`);
+        return 1;
+      },
+    );
+  }
+
   console.log(HELP);
   return command && command !== "--help" && command !== "-h" ? 2 : 0;
 }
 
-process.exitCode = main(process.argv.slice(2));
+void Promise.resolve(main(process.argv.slice(2))).then((code) => {
+  process.exitCode = code;
+});

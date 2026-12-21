@@ -379,12 +379,13 @@ export function agentsBody(genome: Genome): string {
     "",
     "## Build on the system",
     "",
-    "1. Compose pages from `components/flash` and `sections/`. Import from `@/components/flash`.",
+    "1. A new page starts from the Genome's world, not from a template: run the `/compose-page` skill (`.claude/skills/compose-page/SKILL.md`). Build it from `components/flash`, imported from `@/components/flash`, and the effects in `components/flash/fx` (catalogue in its README).",
     "2. Style with the Genome's Tailwind classes or `var(--token)`. Never a hex, rgb, px or rem literal, never an arbitrary value such as `p-[13px]`. Tailwind's default palette and spacing are switched off, so `bg-blue-500` and `p-3` do not exist.",
     "3. Pick colours by role (`bg-surface`, `text-muted-foreground`), not by ramp step.",
     "4. A component the Genome lacks: build it in `components/flash/` from tokens only, give its root `data-flash-id`, add it to `flash/implemented.ts`, and say so in your reply so the team can push it to the Genome.",
     "5. Every interactive element keeps a visible focus ring (`focus-visible:shadow-focus`), every field a label, every image an alt. Text meets WCAG 2.1 AA contrast; the role pairs (`foreground` on `background`, `primary-foreground` on `primary`) already do.",
     "6. Run `pnpm flash check` before you finish. It lists every off-system value and unknown component with the token or component to use instead. Fix them all.",
+    "7. On the system is not the same as good. To review or polish a page that exists, run the `/review-design` skill: it scores the page from `pnpm flash look` screenshots against DESIGN.md and fixes the worst first.",
     "",
     "## Components",
     "",
@@ -392,7 +393,7 @@ export function agentsBody(genome: Genome): string {
     "| --- | --- | --- | --- |",
     ...rows,
     "",
-    "Sections in `sections/`: Hero, Features, Logos, Testimonials, Pricing, Faq, Cta, Footer. Each takes its copy as props; reuse them before writing a new band.",
+    "`sections/` holds the built-in demo's bands (Hero, Features, Logos, Testimonials, Pricing, Faq, Cta, Footer). They show the components at work; a page for your product is composed with `/compose-page`, not assembled from them.",
   ];
 
   if (report.missing.length) {
@@ -444,8 +445,12 @@ export function agentsBody(genome: Genome): string {
     );
   }
 
-  if (genome.kit) {
-    parts.push("", "## The Genome's own guidance", "", "Read `genome/kit.md` before building a new screen. It is Flash's kit for this system: roles, scales, composition and the team's house guidance.");
+  if (genome.kit || genome.hasDesignGuide) {
+    const read = [
+      genome.hasDesignGuide ? "`DESIGN.md` (how to compose: the idea, hierarchy, colour, voice, what never to do)" : null,
+      genome.kit ? "`genome/kit.md` (Brand DNA, roles, scales, the Genome's components)" : null,
+    ].filter(Boolean);
+    parts.push("", "## The Genome's own guidance", "", `Read ${read.join(" and ")} before building a new screen. They are Flash's guidance for this system, written by the team that owns it.`);
   }
 
   parts.push(
@@ -456,6 +461,7 @@ export function agentsBody(genome: Genome): string {
     "- `pnpm flash check [files]`: off-system values and unknown components, with what to use instead",
     "- `pnpm flash pull`: the latest Genome from Flash, then `generate`",
     "- `pnpm flash generate`: rewrite the generated files from the pulled Genome",
+    "- `pnpm flash look [url]`: screenshots at 390 and 1280 px in light and dark, an axe AA pass and a check for anything wider than the phone, against the running site",
     "- `pnpm test`: unit tests; `pnpm e2e`: the demo site in a browser",
   );
   return parts.join("\n");
@@ -468,7 +474,7 @@ export function claudeBody(genome: Genome): string {
     "## Claude Code",
     "",
     `- A hook in \`.claude/settings.json\` runs \`flash check\` on every file you write or edit. When it reports a finding, fix it in the same turn with the suggested token or component.`,
-    "- The `/new-section` skill builds a marketing band from Genome components.",
+    "- Skills: `/compose-page` composes a page from the Genome's world, `/review-design` critiques and improves one that exists, `/new-section` builds one band from Genome components.",
     genome.source === "built-in"
       ? "- Flash's MCP is not set up: this project uses the built-in Genome. After `pnpm flash pull --genome <id>`, the Flash connector or `npx @flashdsm/genome` serves the same Genome live."
       : "- The Flash connector (or `npx @flashdsm/genome`) serves this Genome live: `get_component` for a component's full spec, `suggest_token` for the nearest token to a raw value.",
