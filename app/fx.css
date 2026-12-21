@@ -204,3 +204,24 @@ html[data-cursor="dot"], html[data-cursor="dot"] * { cursor: none; }
 
 /* A stone with no case around it: no lamp, only the drawing. */
 [data-fx~="vitrine"].fx-bare::before { display: none; }
+
+/* Register: a second ink pass in the accent, landing out of register and
+   settling near it, the way a two-colour print does. Pointing knocks it
+   off again. The pass sits behind the ink, so the text keeps its contrast. */
+.fx-register-pass {
+  position: absolute; inset: 0; z-index: 0; color: var(--accent); pointer-events: none;
+  transform: translate(0.025em, -0.018em);
+  transition: transform var(--fx-normal) var(--fx-ease);
+  animation: fx-register calc(var(--fx-deliberate) * 1.6) var(--fx-ease-out) both;
+}
+@keyframes fx-register { from { transform: translate(0.14em, -0.09em); } }
+[data-fx="register"]:hover .fx-register-pass { transform: translate(0.07em, -0.045em); }
+
+/* Proof: a printed page that comes forward a little when pointed at. */
+.fx-proof-image { transition: transform calc(var(--fx-slow) * 2) var(--fx-ease); }
+.fx-proof:hover .fx-proof-image { transform: scale(1.015); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-register-pass { animation: none; transition: none; }
+  .fx-proof-image { transition: none; }
+}

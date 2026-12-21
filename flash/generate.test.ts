@@ -172,6 +172,13 @@ describe("registry", () => {
     expect(body).toContain("`Button`: outline render as the default variant");
     expect(body).toContain("id 46 on https://flashdsm.com");
   });
+
+  it("sends a new page to /compose-page, and to DESIGN.md when the pull wrote one", () => {
+    expect(agentsBody(linked)).toContain("run the `/compose-page` skill");
+    expect(agentsBody(linked)).not.toContain("`DESIGN.md`");
+    const withGuide = agentsBody({ ...linked, hasDesignGuide: true });
+    expect(withGuide).toContain("Read `DESIGN.md` (how to compose");
+  });
 });
 
 describe("generate", () => {

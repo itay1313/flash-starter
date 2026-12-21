@@ -1,14 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const SECTIONS = ["hero", "logos", "features", "testimonials", "pricing", "faq", "cta", "footer"];
+const SECTIONS = ["header", "hero", "examples", "how", "check", "footer"];
 
 test.describe("demo site", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
   });
 
-  test("renders the eight library sections in order", async ({ page }) => {
+  test("renders the composed page's bands in order", async ({ page }) => {
     const names = await page.locator("[data-flash-section]").evaluateAll((els) =>
       els.map((el) => el.getAttribute("data-flash-section")),
     );
@@ -20,13 +20,13 @@ test.describe("demo site", () => {
       ...new Set(els.map((el) => el.getAttribute("data-flash-id"))),
     ]);
     expect(ids.sort()).toEqual(
-      ["accordion", "avatar", "badge", "button", "card", "container", "grid", "heading", "section", "stack", "text", "text-link"].sort(),
+      ["button", "command-line", "container", "grid", "heading", "proof", "section", "stack", "text", "text-link"].sort(),
     );
   });
 
   test("has one h1 and named regions", async ({ page }) => {
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(page.getByRole("region", { name: "Questions before you start." })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Two Genomes, two sites. The same starter." })).toBeVisible();
   });
 
   test("meets WCAG 2.1 AA (axe)", async ({ page }) => {
@@ -42,11 +42,17 @@ test.describe("demo site", () => {
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
   });
 
-  test("FAQ opens from the keyboard", async ({ page }) => {
-    const question = page.getByText("Do I need a Flash account?");
-    await question.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.getByText(/ships with a built-in Genome/)).toBeVisible();
+  test("the command copies, and says so", async ({ page, context }, info) => {
+    test.skip(info.project.name === "phone", "clipboard permission is desktop Chromium only");
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.getByRole("button", { name: "Copy" }).click();
+    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("npx create-flash-app my-site --genome 46");
+  });
+
+  test("the two proofs describe their pages", async ({ page }) => {
+    await expect(page.getByRole("img", { name: /Orée, a jewellery house/ })).toBeVisible();
+    await expect(page.getByRole("img", { name: /Aurum, parcel tracking/ })).toBeVisible();
   });
 
   test("keyboard focus is visible on a button", async ({ page }) => {
@@ -96,7 +102,7 @@ test.describe("demo site", () => {
     const menu = page.locator("summary", { hasText: "Menu" });
     await menu.focus();
     await page.keyboard.press("Enter");
-    const pricing = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Pricing" });
+    const pricing = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "How it works" });
     await expect(pricing).toBeVisible();
     const box = (await pricing.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(24);

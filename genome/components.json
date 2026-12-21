@@ -164,5 +164,25 @@
     "states": ["default"],
     "props": { "columns": "2 | 3 | 4", "gap": "a space token" },
     "usage": { "use": "Feature cards, plans, testimonials, logos.", "avoid": "Page layout with uneven columns." }
+  },
+  {
+    "id": "command-line",
+    "name": "CommandLine",
+    "category": "actions",
+    "description": "A command to paste, with a copy button that says when it worked.",
+    "variants": ["default"],
+    "states": ["default", "copied", "focus"],
+    "props": { "command": "string" },
+    "usage": { "use": "The one command that starts the reader off, in a hero or a closing band.", "avoid": "Long scripts or several commands: use a code block." }
+  },
+  {
+    "id": "proof",
+    "name": "Proof",
+    "category": "media",
+    "description": "A screenshot of a page on paper, with what made it and where it lives.",
+    "variants": ["default"],
+    "states": ["default", "hover"],
+    "props": { "src": "string", "alt": "string, says what the page shows", "genome": "string", "note": "string", "path": "string" },
+    "usage": { "use": "Showing real pages built on the system, at two different sizes side by side.", "avoid": "Decorative pictures, or a grid of equal shots." }
   }
 ]

@@ -29,6 +29,8 @@ export interface Genome {
   components: GenomeComponent[];
   /** genome/kit.md when the pull wrote one: Flash's own guidance for agents. */
   kit?: string;
+  /** DESIGN.md beside tokens.css when the pull wrote one: how to compose with this system. */
+  hasDesignGuide?: boolean;
   /** tokens.css keeps dark mode on :root and light under .light. */
   darkFirst: boolean;
 }
@@ -37,6 +39,7 @@ export const PATHS = {
   tokensCss: "tokens.css",
   components: "genome/components.json",
   kit: "genome/kit.md",
+  design: "DESIGN.md",
   builtIn: "genome/built-in.json",
   config: "genome.config.json",
 } as const;
@@ -270,5 +273,6 @@ export function loadGenome(root: string): Genome {
     source !== "built-in" && existsSync(STARTER_DEFAULTS)
       ? readableAccentText(withFallbacks(tokens, parseTokens(readFileSync(STARTER_DEFAULTS, "utf8")).tokens))
       : tokens;
-  return { name, source, tokens: all, components, kit, darkFirst };
+  const hasDesignGuide = existsSync(join(root, PATHS.design));
+  return { name, source, tokens: all, components, kit, hasDesignGuide, darkFirst };
 }
