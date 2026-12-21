@@ -1,0 +1,206 @@
+/*
+ * How components move and catch the light. Effects are opt-in through
+ * data-fx and the fx-* classes; nothing here styles a component by default.
+ * Every value is a token or a proportion. Transform, opacity, filter and
+ * custom properties only, so it stays at 60fps.
+ *
+ * The --fx-* defaults below come from the Genome's motion and colour tokens.
+ * A Genome with its own feel (a slower curve, a metal tint) sets them again
+ * after this file, as examples/flash1/fx-flash1.css does.
+ */
+:root {
+  --fx-ease: var(--ease-standard);
+  --fx-ease-in-out: var(--ease-standard);
+  --fx-ease-out: var(--ease-out);
+  --fx-fast: var(--duration-fast);
+  --fx-hover: var(--duration-fast);
+  --fx-normal: var(--duration-normal);
+  --fx-reveal: var(--duration-normal);
+  --fx-slow: var(--duration-slow);
+  --fx-deliberate: calc(var(--duration-slow) * 1.5);
+  --fx-highlight: var(--neutral-0);
+  --fx-shade: var(--neutral-1000);
+  --fx-tint: color-mix(in srgb, var(--primary) 30%, var(--neutral-0));
+}
+
+/* Specular: the gold is metal and the pointer is the light. A soft glare on
+   the face where the light falls, and a rim that brightens toward it. */
+[data-fx~="specular"] { isolation: isolate; }
+[data-fx~="specular"]::before,
+[data-fx~="specular"]::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+}
+[data-fx~="specular"]::before {
+  z-index: -1;
+  background:
+    radial-gradient(9em circle at var(--fx-x, 30%) var(--fx-y, -40%),
+      color-mix(in srgb, var(--fx-tint) calc(var(--fx-near, 0) * 55%), transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--fx-tint) 22%, transparent), transparent 50%,
+      color-mix(in srgb, var(--fx-shade) 14%, transparent));
+}
+[data-fx~="specular"]::after {
+  padding: var(--border-thin);
+  background:
+    radial-gradient(12em circle at var(--fx-x, 30%) var(--fx-y, -40%),
+      color-mix(in srgb, var(--fx-highlight) calc(40% + var(--fx-near, 0) * 60%), transparent),
+      transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--fx-highlight) 45%, transparent), color-mix(in srgb, var(--fx-shade) 30%, transparent));
+  -webkit-mask: linear-gradient(var(--background) 0 0) content-box, linear-gradient(var(--background) 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+
+/* Glint: one narrow band of light crosses the gold on hover, once. */
+.fx-glint {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit;
+}
+.fx-glint::after {
+  content: ""; position: absolute; inset: -50% -30%;
+  background: linear-gradient(105deg, transparent 40%, color-mix(in srgb, var(--fx-highlight) 75%, transparent) 50%, transparent 60%);
+  transform: translateX(-110%);
+}
+[data-fx~="glint"]:hover .fx-glint::after,
+[data-fx~="glint"]:focus-visible .fx-glint::after {
+  transform: translateX(110%);
+  transition: transform var(--fx-deliberate) var(--fx-ease);
+}
+
+/* The arrow steps forward a little; the press sinks and springs back. */
+.fx-arrow { transition: transform var(--fx-reveal) var(--fx-ease); }
+[data-fx]:hover .fx-arrow { transform: translateX(0.35em); }
+[data-fx~="press"] { transition: transform var(--fx-hover) var(--fx-ease); }
+[data-fx~="press"]:active { transform: scale(0.97); }
+
+/* Hairline: the rule under the label draws from the left. */
+[data-fx~="hairline"]::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--border-thin);
+  background: var(--primary); transform: scaleX(0.18); transform-origin: left;
+  transition: transform var(--fx-slow) var(--fx-ease);
+}
+[data-fx~="hairline"]:hover::after, [data-fx~="hairline"]:focus-visible::after { transform: scaleX(1); }
+
+/* Nav links: the same rule, thinner gesture. */
+.fx-underline::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--border-thin);
+  background: var(--primary); transform: scaleX(0); transform-origin: right;
+  transition: transform var(--fx-reveal) var(--fx-ease);
+}
+.fx-underline:hover::after { transform: scaleX(1); transform-origin: left; }
+
+/* Vitrine: a lamp follows the pointer over noir; the stone tilts toward it
+   and its gold brightens where the light is. */
+[data-fx~="vitrine"] { perspective: 60em; isolation: isolate; }
+[data-fx~="vitrine"]::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(28em circle at var(--fx-x, 50%) var(--fx-y, 35%),
+    color-mix(in srgb, var(--primary) calc(9% + var(--fx-near, 0) * 26%), transparent), transparent 65%);
+  transition: opacity var(--fx-slow) var(--fx-ease);
+}
+[data-fx~="vitrine"] .fx-stone {
+  transform: rotateX(var(--fx-rx, 0deg)) rotateY(var(--fx-ry, 0deg)) scale(calc(1 + var(--fx-near, 0) * 0.04));
+  transition: transform var(--fx-slow) var(--fx-ease);
+  filter: drop-shadow(0 0 0.6em color-mix(in srgb, var(--primary) calc(var(--fx-near, 0) * 45%), transparent));
+}
+
+/* The hero stone turns as slowly as a display case. */
+@keyframes fx-turn { to { transform: rotate(1turn); } }
+.fx-turn { animation: fx-turn 120s linear infinite; }
+
+/* Reveal: words leave the blur one after another. */
+@keyframes fx-rise {
+  from { opacity: 0; filter: blur(0.35em); transform: translateY(0.35em); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+[data-fx="reveal"] .fx-word { display: inline-block; white-space: pre; opacity: 0; }
+[data-fx="reveal"][data-shown] .fx-word { animation: fx-rise var(--fx-deliberate) var(--fx-ease) both; }
+
+/* Tabs: the gold underline lives on the selected tab and slides in. */
+.fx-tab::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: calc(var(--border-thin) * -1); height: var(--border-thin);
+  background: var(--primary); transform: scaleX(0);
+  transition: transform var(--fx-reveal) var(--fx-ease);
+}
+.fx-tab[aria-selected="true"]::after { transform: scaleX(1); }
+.fx-panel:not([hidden]) { animation: fx-rise var(--fx-slow) var(--fx-ease) both; }
+
+/* Inquiry field: focus draws the baseline in gold from the centre. */
+.fx-rule { transform: scaleX(0); transition: transform var(--fx-reveal) var(--fx-ease); }
+.peer:focus ~ .fx-rule { transform: scaleX(1); }
+
+[data-fx~="magnet"] { transition: transform var(--fx-slow) var(--fx-ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-turn, [data-fx="reveal"][data-shown] .fx-word, .fx-panel:not([hidden]) { animation: none; }
+  [data-fx="reveal"] .fx-word { opacity: 1; }
+  [data-fx~="vitrine"] .fx-stone { transform: none; }
+}
+
+/* ---- The house language: one curve, giant type and small mono, monochrome UI ---- */
+
+/* Cursor: an inverting dot, and a label that grows from it over the pieces. */
+html[data-cursor="dot"], html[data-cursor="dot"] * { cursor: none; }
+.fx-cursor {
+  position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none;
+  width: var(--space-16); height: var(--space-16); border-radius: var(--radius-full);
+  background: var(--fx-highlight); mix-blend-mode: difference;
+  transform: translate3d(calc(var(--fx-cx, -10em) - 50%), calc(var(--fx-cy, -10em) - 50%), 0);
+  opacity: 0; transition: opacity var(--fx-fast) var(--fx-ease-in-out), width var(--fx-normal) var(--fx-ease-in-out), height var(--fx-normal) var(--fx-ease-in-out);
+  display: grid; place-items: center;
+}
+.fx-cursor[data-on] { opacity: 1; }
+.fx-cursor[data-label] {
+  width: calc(var(--space-64) * 1.5); height: calc(var(--space-64) * 1.5); mix-blend-mode: normal;
+  background: var(--primary);
+}
+.fx-cursor-label {
+  font: 600 var(--type-caption) / 1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--primary-foreground); transform: scale(0); transition: transform var(--fx-normal) var(--fx-ease-in-out);
+}
+.fx-cursor[data-label] .fx-cursor-label { transform: scale(1); }
+
+/* Roll: the letters of a label rise one after another, the next copy from below. */
+.fx-roll { display: inline-flex; overflow: hidden; }
+.fx-roll-char {
+  display: inline-block; position: relative;
+  transition: transform var(--fx-normal) var(--fx-ease-in-out);
+}
+.fx-roll-char::after { content: attr(data-char); position: absolute; left: 0; top: 100%; }
+.fx-roll-host:hover .fx-roll-char, .fx-roll-host:focus-visible .fx-roll-char { transform: translateY(-100%); }
+
+/* Outline button: a frame that fills from the bottom on hover. */
+.fx-outline { position: relative; isolation: isolate; overflow: hidden; }
+.fx-outline::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: var(--foreground);
+  transform: translateY(101%); transition: transform var(--fx-normal) var(--fx-ease-in-out);
+}
+.fx-outline:hover::before, .fx-outline:focus-visible::before { transform: none; }
+.fx-outline:hover, .fx-outline:focus-visible { color: var(--background); }
+
+/* Marquee: 30 seconds a lap; the giant word takes twice as long. */
+@keyframes fx-run { to { transform: translateX(-50%); } }
+.fx-marquee-track { animation: fx-run 30s linear infinite; }
+.fx-marquee[data-slow] .fx-marquee-track { animation-duration: 60s; }
+.fx-marquee:hover .fx-marquee-track { animation-play-state: paused; }
+
+/* Line-up: each line rises out of its mask. */
+[data-fx="lineup"] .fx-line { transform: translateY(105%); transition: transform var(--fx-deliberate) var(--fx-ease-out); }
+[data-fx="lineup"][data-shown] .fx-line { transform: none; }
+
+/* Word fill: unread words stay muted; the scroll fills them in. */
+.fx-fill-word {
+  color: color-mix(in srgb, var(--foreground) calc(clamp(0, var(--fx-fill, 0) - var(--fx-n), 1) * 100%), var(--border-strong));
+  transition: color var(--fx-fast) linear;
+}
+
+/* Pieces: the stone moves slower than the frame; the frame lifts a little. */
+.fx-piece .fx-piece-media { transition: transform var(--fx-deliberate) var(--fx-ease-in-out); }
+.fx-piece:hover .fx-piece-media { transform: scale(1.04); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-marquee-track { animation: none; }
+  [data-fx="lineup"] .fx-line { transform: none; }
+  .fx-roll-host:hover .fx-roll-char { transform: none; }
+}
+.fx-giant { line-height: 0.82; letter-spacing: -0.035em; }
+
+/* A stone with no case around it: no lamp, only the drawing. */
+[data-fx~="vitrine"].fx-bare::before { display: none; }

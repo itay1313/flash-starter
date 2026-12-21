@@ -3,6 +3,7 @@
 @import "./genome-fallbacks.css";
 @import "./genome-modes.css";
 @import "./genome-theme.css";
+@import "./fx.css";
 
 /*
  * The page itself. Everything else is styled by components with the
