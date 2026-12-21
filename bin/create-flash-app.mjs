@@ -15,7 +15,7 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 
 const template = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const LEAVE_OUT = new Set(["node_modules", ".next", ".git", "test-results", "playwright-report", "bin", "out", "coverage", "tsconfig.tsbuildinfo", "next-env.d.ts"]);
+const LEAVE_OUT = new Set(["node_modules", ".next", ".git", "test-results", "playwright-report", "bin", "out", "coverage", "tsconfig.tsbuildinfo", "next-env.d.ts", ".look"]);
 
 function arg(name) {
   const i = process.argv.indexOf(name);

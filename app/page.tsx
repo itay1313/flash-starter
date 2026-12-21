@@ -16,7 +16,7 @@ import { Footer, Header } from "@/sections";
  * The feel: inky, editorial, exact. Effects: Register, LineUp, Marquee.
  */
 
-const command = "npx create-flash-app my-site --genome 46";
+const command = "npx github:itay1313/flash-starter my-site";
 
 const steps = [
   {

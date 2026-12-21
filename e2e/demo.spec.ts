@@ -47,7 +47,7 @@ test.describe("demo site", () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.getByRole("button", { name: "Copy" }).click();
     await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("npx create-flash-app my-site --genome 46");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("npx github:itay1313/flash-starter my-site");
   });
 
   test("the two proofs describe their pages", async ({ page }) => {

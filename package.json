@@ -3,6 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "description": "A Next.js starter for Claude Code, built on a Flash Genome: tokens, components and agent guidance pulled from one source.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itay1313/flash-starter.git"
+  },
+  "homepage": "https://github.com/itay1313/flash-starter#readme",
+  "keywords": [
+    "nextjs",
+    "starter",
+    "claude-code",
+    "design-system",
+    "design-tokens",
+    "tailwindcss",
+    "flash",
+    "genome",
+    "ai"
+  ],
   "type": "module",
   "bin": {
     "create-flash-app": "bin/create-flash-app.mjs"

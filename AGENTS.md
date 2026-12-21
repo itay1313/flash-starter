@@ -13,6 +13,7 @@ The Genome is the source. Pull it, never copy values out of it. Generated files 
 4. A component the Genome lacks: build it in `components/flash/` from tokens only, give its root `data-flash-id`, add it to `flash/implemented.ts`, and say so in your reply so the team can push it to the Genome.
 5. Every interactive element keeps a visible focus ring (`focus-visible:shadow-focus`), every field a label, every image an alt. Text meets WCAG 2.1 AA contrast; the role pairs (`foreground` on `background`, `primary-foreground` on `primary`) already do.
 6. Run `pnpm flash check` before you finish. It lists every off-system value and unknown component with the token or component to use instead. Fix them all.
+7. On the system is not the same as good. To review or polish a page that exists, run the `/review-design` skill: it scores the page from `pnpm flash look` screenshots against DESIGN.md and fixes the worst first.
 
 ## Components
 

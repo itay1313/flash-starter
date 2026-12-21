@@ -385,6 +385,7 @@ export function agentsBody(genome: Genome): string {
     "4. A component the Genome lacks: build it in `components/flash/` from tokens only, give its root `data-flash-id`, add it to `flash/implemented.ts`, and say so in your reply so the team can push it to the Genome.",
     "5. Every interactive element keeps a visible focus ring (`focus-visible:shadow-focus`), every field a label, every image an alt. Text meets WCAG 2.1 AA contrast; the role pairs (`foreground` on `background`, `primary-foreground` on `primary`) already do.",
     "6. Run `pnpm flash check` before you finish. It lists every off-system value and unknown component with the token or component to use instead. Fix them all.",
+    "7. On the system is not the same as good. To review or polish a page that exists, run the `/review-design` skill: it scores the page from `pnpm flash look` screenshots against DESIGN.md and fixes the worst first.",
     "",
     "## Components",
     "",
@@ -473,7 +474,7 @@ export function claudeBody(genome: Genome): string {
     "## Claude Code",
     "",
     `- A hook in \`.claude/settings.json\` runs \`flash check\` on every file you write or edit. When it reports a finding, fix it in the same turn with the suggested token or component.`,
-    "- The `/new-section` skill builds a marketing band from Genome components.",
+    "- Skills: `/compose-page` composes a page from the Genome's world, `/review-design` critiques and improves one that exists, `/new-section` builds one band from Genome components.",
     genome.source === "built-in"
       ? "- Flash's MCP is not set up: this project uses the built-in Genome. After `pnpm flash pull --genome <id>`, the Flash connector or `npx @flashdsm/genome` serves the same Genome live."
       : "- The Flash connector (or `npx @flashdsm/genome`) serves this Genome live: `get_component` for a component's full spec, `suggest_token` for the nearest token to a raw value.",
