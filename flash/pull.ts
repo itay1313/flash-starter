@@ -10,7 +10,7 @@
  * pull only regenerates.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PATHS } from "./genome";
 
@@ -83,12 +83,17 @@ export function pull(opts: PullOptions): PullOutcome {
         ? `Signing in to Flash. The page lists Genomes by name: pick the one whose editor URL ends in /ds/${opts.genome}/.`
         : "Signing in to Flash. Pick the Genome this project builds on.",
     );
+    const configPath = join(root, PATHS.config);
+    const before = existsSync(configPath) ? readFileSync(configPath, "utf8") : null;
     if (!run(["login"], root).ok) return "failed";
     if (!run(["link"], root).ok) return "failed";
     const linked = linkedGenome(root);
     if (linked) log(`Linked to ${linked.name ?? "Genome"} (${linked.id}).`);
     if (opts.genome !== undefined && linked && linked.id !== opts.genome) {
-      log(`That is ${linked.name ?? "another Genome"} (${linked.id}), not ${opts.genome}. Nothing was pulled. Run the command again and pick the other one, or \`pnpm flash pull --link\` to keep this one.`);
+      // Put the link back as it was, so the next dev or build does not pull the wrong Genome.
+      if (before === null) rmSync(configPath, { force: true });
+      else writeFileSync(configPath, before);
+      log(`That is ${linked.name ?? "another Genome"} (${linked.id}), not ${opts.genome}. Nothing was pulled and the link is as it was. Run the command again and pick the other one, or \`pnpm flash pull --link\` to keep this one.`);
       return "wrong-genome";
     }
   }
