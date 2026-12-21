@@ -1,19 +1,32 @@
 # Flash Starter
 
-**A Next.js starter for Claude Code where the design system is the source, and every page looks like the brand it was made for.**
+**Pull your design system. Claude Code builds pages that look like your brand, not like a template.**
 
-![The Flash Starter's own page, composed from its built-in Genome](docs/starter.webp)
+![Two Genomes, one starter: Orée, a jewellery house, and Aurum, parcel tracking](docs/two-genomes.webp)
 
-Most AI starters give you one page and a theme. Swap the colours and you get the same centred hero, the same card grid, the same "AI slop" every other product ships.
+<sub>Same starter, two Genomes. **Orée** (left): a jewellery house, a lit vitrine and a giant serif. **Aurum** (right): parcel tracking, a departures board with a split-flap ETA. Both are in <a href="examples">examples/</a>.</sub>
 
-Flash Starter turns that around. Your design system (a **Genome** in [Flash](https://flashdsm.com)) is pulled into the repo as tokens, components and written guidance. Claude Code reads it, composes pages from the brand's own world, checks every edit against it, and looks at the result in a real browser before it calls the work done.
+```bash
+npx github:itay1313/flash-starter my-site --genome <id>  # your Genome from Flash
+npx github:itay1313/flash-starter my-site               # or the built-in one, no account
+```
 
-| Two Genomes, the same starter | |
-| --- | --- |
-| ![Orée, a jewellery house: lit vitrine, giant serif, word-fill](public/proofs/oree.webp) | ![Aurum, parcel tracking: departures board, split-flap ETA, route pulse](public/proofs/aurum.webp) |
-| **Orée** on Flash1: a jewellery house. A lit vitrine, giant serif, text that fills as you read. | **Aurum**: parcel tracking. A departures board, a split-flap ETA, a pulse along the route. |
+Then open the folder in Claude Code and ask: *Compose the home page for this product.*
 
-Both pages are in [`examples/`](examples), composed by Claude from each Genome: its tokens, components and design brief.
+## Why
+
+AI builders give every product the same page: centred hero, three cards, a gradient. A theme only changes the colours.
+
+Here your design system (a **Genome** in [Flash](https://flashdsm.com)) is the source. Claude reads its tokens, components and brand brief, composes the page from the product's own world, checks every edit against the system, and looks at the result in a browser before it calls the work done.
+
+## The loop
+
+1. **Pull.** `pnpm flash pull` brings the Genome in: tokens, components, Brand DNA and `DESIGN.md`.
+2. **Compose.** `/compose-page` writes a brief first (who it is for, one object from the product's world, the feel), then builds from the Genome's components.
+3. **Check.** The hook runs `flash check` on every edit and hands each finding back with the fix.
+4. **Look.** `pnpm flash look` takes the screenshots; Claude judges them and iterates. Already have a page? Ask for a review and `/review-design` takes over.
+
+Needs Node 20.9+ and pnpm. `cd my-site && pnpm dev` runs the site.
 
 ## What you get
 
@@ -26,26 +39,6 @@ Both pages are in [`examples/`](examples), composed by Claude from each Genome: 
   - `/review-design` scores an existing page on idea, hierarchy, type, space, colour, motion, copy and access, from screenshots, and fixes the worst first.
   - `/new-section` adds one band built from Genome components.
 - **Effects with a job.** A small motion library (split-flap, scramble, line-up, word-fill, pointer light, marquee and more) that reads the Genome's easing and durations and respects reduced motion. The [catalogue](components/flash/fx/README.md) says which brand each one fits.
-
-It works without an account: the starter ships a built-in Genome. Pull your own when you have one.
-
-## Start
-
-You need Node 20.9+ and pnpm.
-
-```bash
-npx github:itay1313/flash-starter my-site              # the built-in Genome
-npx github:itay1313/flash-starter my-site --genome 46  # your Genome from Flash
-cd my-site && pnpm dev
-```
-
-Open the folder in Claude Code and ask:
-
-> Compose the home page for this product.
-
-Claude runs `/compose-page`, writes the brief, builds from `components/flash`, fixes what the hook reports, and checks the result with `pnpm flash look`.
-
-Already have a page? Ask Claude to review it, and `/review-design` takes over.
 
 ## How the Genome gets in
 
