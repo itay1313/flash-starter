@@ -27,7 +27,7 @@ export function Footer({ brand, tagline, columns, legal }: FooterProps) {
                     <Stack as="ul" gap={8}>
                       {col.links.map((l) => (
                         <li key={l.label}>
-                          <TextLink href={l.href} variant="muted">
+                          <TextLink href={l.href} variant="muted" className="inline-block py-4">
                             <Text as="span" variant="body-2">{l.label}</Text>
                           </TextLink>
                         </li>
