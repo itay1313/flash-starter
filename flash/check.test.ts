@@ -42,6 +42,18 @@ describe("flash check", () => {
     expect(rules("app/x.css", `.a { color: var(--nope); }`)).toEqual(["unknown-token var(--nope)"]);
   });
 
+  it("accepts a Tailwind-named type size when the Genome defines it", () => {
+    const named = loadGenome("flash/fixtures/named-sizes");
+    const found = (code: string) => checkSource("app/x.tsx", code, named).map((f) => `${f.rule} ${f.found}`);
+    expect(found(`<div className="text-2xl" />`)).toEqual([]);
+    expect(found(`<div className="text-lg" />`)).toEqual(["unknown-class text-lg"]);
+  });
+
+  it("accepts the theme variables genome-theme.css writes, such as --spacing-16", () => {
+    expect(rules("app/x.css", `.a { width: var(--spacing-16); }`)).toEqual([]);
+    expect(rules("app/x.css", `.a { width: var(--spacing-13); }`)).toEqual(["unknown-token var(--spacing-13)"]);
+  });
+
   it("flags colour literals and suggests a role", () => {
     expect(rules("app/x.tsx", `const s = { color: "#141414" };`)).toEqual(["off-system-color #141414"]);
     expect(suggestion("app/x.tsx", `const s = { color: "#141414" };`)).toContain("foreground");

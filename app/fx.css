@@ -140,7 +140,7 @@
 html[data-cursor="dot"], html[data-cursor="dot"] * { cursor: none; }
 .fx-cursor {
   position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none;
-  width: var(--space-16); height: var(--space-16); border-radius: var(--radius-full);
+  width: var(--spacing-16); height: var(--spacing-16); border-radius: var(--radius-full);
   background: var(--fx-highlight); mix-blend-mode: difference;
   transform: translate3d(calc(var(--fx-cx, -10em) - 50%), calc(var(--fx-cy, -10em) - 50%), 0);
   opacity: 0; transition: opacity var(--fx-fast) var(--fx-ease-in-out), width var(--fx-normal) var(--fx-ease-in-out), height var(--fx-normal) var(--fx-ease-in-out);
@@ -148,7 +148,7 @@ html[data-cursor="dot"], html[data-cursor="dot"] * { cursor: none; }
 }
 .fx-cursor[data-on] { opacity: 1; }
 .fx-cursor[data-label] {
-  width: calc(var(--space-64) * 1.5); height: calc(var(--space-64) * 1.5); mix-blend-mode: normal;
+  width: calc(var(--spacing-64) * 1.5); height: calc(var(--spacing-64) * 1.5); mix-blend-mode: normal;
   background: var(--primary);
 }
 .fx-cursor-label {

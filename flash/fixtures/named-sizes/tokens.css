@@ -1,0 +1,8 @@
+/* A Genome that names its type sizes the way Tailwind does, as Aurum does. */
+:root {
+  --background: #ffffff;
+  --foreground: #111111;
+  --text-base: 16px;
+  --text-2xl: 24px;
+  --space-4: 16px;
+}
