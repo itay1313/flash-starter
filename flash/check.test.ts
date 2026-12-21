@@ -36,6 +36,12 @@ describe("flash check", () => {
     expect(rules("app/x.tsx", `<div className="w-[var(--nope)]" />`)).toEqual(["unknown-token var(--nope)", "arbitrary-value w-[var(--nope)]"]);
   });
 
+  it("reads --fx-* as run-time effect values, not tokens", () => {
+    expect(rules("app/x.css", `.a { transform: translate(var(--fx-x), var(--fx-y)); }`)).toEqual([]);
+    expect(rules("app/x.css", `.a { color: var(--fx-nope-token); }`)).toEqual([]);
+    expect(rules("app/x.css", `.a { color: var(--nope); }`)).toEqual(["unknown-token var(--nope)"]);
+  });
+
   it("flags colour literals and suggests a role", () => {
     expect(rules("app/x.tsx", `const s = { color: "#141414" };`)).toEqual(["off-system-color #141414"]);
     expect(suggestion("app/x.tsx", `const s = { color: "#141414" };`)).toContain("foreground");

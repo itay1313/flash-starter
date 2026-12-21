@@ -1,0 +1,15 @@
+/*
+ * Flash1's feel, on top of app/fx.css: the velvet curve and the vitrine's
+ * slow light, and gold for the glare and the glint.
+ */
+:root {
+  --fx-ease: var(--ease-velvet);
+  --fx-ease-in-out: var(--ease-velvet);
+  --fx-hover: var(--duration-hover);
+  --fx-reveal: var(--duration-reveal);
+  --fx-slow: var(--duration-vitrine);
+  --fx-deliberate: var(--duration-deliberate);
+  --fx-highlight: var(--primary-0);
+  --fx-shade: var(--primary-1000);
+  --fx-tint: var(--primary-50);
+}

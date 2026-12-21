@@ -46,7 +46,7 @@ export interface CheckResult {
 const UI_EXTENSIONS = new Set([".tsx", ".jsx", ".ts", ".js", ".css", ".mdx"]);
 /** Folders that hold no UI: matched by name anywhere, except the top-level tooling ones. */
 const SKIP_DIRS = new Set(["node_modules", ".next", "out", "dist", "coverage", ".git", "test-results", "playwright-report"]);
-const SKIP_TOP = new Set(["e2e", "flash", "bin", "genome", "public", "scripts"]);
+const SKIP_TOP = new Set(["e2e", "flash", "bin", "genome", "public", "scripts", "examples"]);
 const SKIP_FILES = new Set<string>([
   "tokens.css",
   ...Object.values(GENERATED),
@@ -353,6 +353,8 @@ export function checkSource(file: string, text: string, genome: Genome, index = 
     for (const m of line.matchAll(/var\(--([a-z0-9-]+)/gi)) {
       const name = m[1];
       if (name.startsWith("tw-") || index.names.has(name)) continue;
+      // --fx-* are written at run time by the pointer effects (components/flash/fx), not tokens.
+      if (name.startsWith("fx-")) continue;
       // Variables a CSS file defines for itself are fine.
       if (isCss && new RegExp(`--${name}\\s*:`).test(text)) continue;
       push(i, { rule: "unknown-token", found: `var(--${name})`, suggestion: "no such token in tokens.css. Pick one from AGENTS.md > Tokens" });
