@@ -109,8 +109,11 @@ function indexTokens(tokens: Token[]): Index {
       sized[slot.ns].push({ key: slot.key, name: t.name, px });
     }
   }
+  // The theme variables app/genome-theme.css writes (--spacing-16, --radius-card) name
+  // the same values on every Genome, so CSS that must work on any Genome reads those.
+  const themeNames = Object.entries(classes).flatMap(([ns, keys]) => [...keys].map((k) => `${ns}-${k}`));
   return {
-    names: new Set(tokens.map((t) => t.name)),
+    names: new Set([...tokens.map((t) => t.name), ...themeNames]),
     colors: tokens
       .filter((t) => t.group === "color")
       .flatMap((t) => {
@@ -246,7 +249,8 @@ function checkClass(raw: string, index: Index): Omit<Finding, "file" | "line"> |
   }
 
   const textSize = /^text-(xs|sm|base|lg|xl|\dxl)$/.exec(neg);
-  if (textSize) {
+  // Tailwind's own names, unless the Genome defines a type size under that name (Aurum has text-2xl).
+  if (textSize && !has(index, "text", textSize[1])) {
     return { rule: "unknown-class", found: raw, suggestion: `Tailwind's type scale is off here. Use one of: ${keys(index, "text").map((t) => `text-${t}`).join(", ")}` };
   }
 

@@ -1,0 +1,83 @@
+/*
+ * Aurum's motion: status, never decoration. A pulse for in transit, a flip
+ * for a changed figure, a hold for a delay. Mechanical curves from the
+ * Genome (emphasized decelerate, in-out), no bounce, no overshoot.
+ */
+:root {
+  --fx-ease: var(--ease-in-out);
+  --fx-ease-in-out: var(--ease-in-out);
+  --fx-ease-out: var(--ease-emphasized-decelerate);
+}
+
+/* Live: a ring leaves the dot and fades, once a second. */
+.fx-live { position: relative; display: inline-block; width: var(--spacing-8); height: var(--spacing-8); border-radius: var(--radius-full); background: var(--primary); }
+.fx-live::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit;
+  animation: fx-ping 1.6s var(--ease-out) infinite;
+}
+@keyframes fx-ping { from { transform: scale(1); opacity: 0.7; } to { transform: scale(3.2); opacity: 0; } }
+.fx-live-node::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--primary);
+  animation: fx-ping 1.6s var(--ease-out) infinite;
+}
+
+/* Split-flap: every character on its own leaf, split by a hairline. */
+.fx-flap { display: inline-flex; gap: 0.06em; font-family: var(--font-heading); font-weight: var(--font-semibold); font-variant-numeric: tabular-nums; line-height: 1; }
+.fx-flap-cell {
+  position: relative; display: inline-grid; place-items: center; overflow: hidden;
+  min-width: 0.68em; padding: 0.06em 0.04em; perspective: 4em;
+}
+.fx-flap-xl .fx-flap-cell {
+  border-radius: var(--rounded-sm);
+  background: color-mix(in srgb, var(--background) 8%, transparent);
+}
+.fx-flap-xl .fx-flap-cell::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--border-thin);
+  background: color-mix(in srgb, var(--foreground) 55%, transparent);
+}
+.fx-flap-leaf { display: block; transform-origin: 50% 0; animation: fx-flip var(--duration-normal) var(--ease-emphasized-decelerate) both; }
+@keyframes fx-flip { from { transform: rotateX(-88deg); opacity: 0.2; } to { transform: rotateX(0); opacity: 1; } }
+.fx-flap-sep { display: inline-grid; place-items: center; padding: 0 0.04em; opacity: 0.35; }
+.fx-flap-xl { font-size: 19cqi; justify-content: space-between; letter-spacing: -0.02em; }
+
+/* Route legs: solid when done, a travelling pulse on the leg in progress. */
+.fx-leg { position: absolute; background: var(--border-strong); left: calc(var(--spacing-16) / 2 - var(--border-thin)); top: var(--spacing-16); bottom: calc(var(--spacing-24) * -1 - 100%); width: var(--border-thick); overflow: hidden; }
+/* flash-check-ignore: the tablet step, as above. */
+@media (min-width: 768px) {
+  .fx-leg { left: var(--spacing-16); right: 0; top: calc(50% - var(--border-thin)); bottom: auto; width: auto; height: var(--border-thick); }
+}
+.fx-leg-done { background: var(--primary); }
+.fx-leg-active::after {
+  content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--primary) 50%, transparent);
+  width: 40%; animation: fx-travel 1.8s linear infinite;
+}
+@keyframes fx-travel { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+/* flash-check-ignore: below the tablet step. */
+@media (max-width: 767px) {
+  .fx-leg-active::after { width: 100%; height: 40%; background: linear-gradient(180deg, transparent, var(--primary) 50%, transparent); animation-name: fx-travel-y; }
+}
+@keyframes fx-travel-y { from { transform: translateY(-100%); } to { transform: translateY(260%); } }
+
+/* Board rows: a primary bar slides in on the edge of the row you point at. */
+.fx-row { position: relative; transition: background var(--duration-fast) var(--ease-in-out); }
+.fx-row > td:first-child { position: relative; }
+.fx-row > td:first-child::before {
+  content: ""; position: absolute; left: calc(var(--spacing-16) * -1); top: 20%; bottom: 20%; width: var(--border-thick);
+  background: var(--primary); transform: scaleY(0); transition: transform var(--duration-fast) var(--ease-emphasized-decelerate);
+}
+.fx-row:hover > td:first-child::before { transform: scaleY(1); }
+.fx-row:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); }
+
+/* Press: the button snaps, it does not spring. */
+[data-fx~="snap"] { transition: transform var(--duration-fast) var(--ease-in-out), background-color var(--duration-fast) var(--ease-in-out); }
+[data-fx~="snap"]:active { transform: translateY(var(--border-thin)) scale(0.98); }
+[data-fx~="snap"] .fx-arrow { transition: transform var(--duration-normal) var(--ease-emphasized-decelerate); }
+[data-fx~="snap"]:hover .fx-arrow { transform: translateX(var(--spacing-4)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-live::after, .fx-live-node::after, .fx-leg-active::after { animation: none; opacity: 0; }
+  .fx-flap-leaf { animation: none; }
+}
+
+/* A hairline on the inverted board, in the board's own ink. */
+.fx-board-rule { border-top: var(--border-thin) solid color-mix(in srgb, var(--background) 20%, transparent); }
