@@ -24,6 +24,23 @@ describe("flash check", () => {
     expect(rules("app/x.tsx", `<div className="bg-surface p-16 md:px-page-x hover:text-muted-foreground rounded-card text-h2 shadow-2 dark:bg-background" />`)).toEqual([]);
   });
 
+  it("flags a text role that fails WCAG AA on the ground beside it, before anything renders", () => {
+    const found = rules("app/x.tsx", `<div className="bg-accent text-muted-foreground p-16" />`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^low-contrast text-muted-foreground on bg-accent: \d\.\d\d:1 in (light|dark), needs 4\.5:1$/);
+    expect(suggestion("app/x.tsx", `<div className="bg-accent text-muted-foreground" />`)).toContain("text-accent-foreground");
+  });
+
+  it("passes the role pairs the Genome promises, and leaves variants and opacity to axe", () => {
+    expect(rules("app/x.tsx", `<div className="bg-primary text-primary-foreground" />`)).toEqual([]);
+    expect(rules("app/x.tsx", `<div className="bg-background text-foreground" />`)).toEqual([]);
+    expect(rules("app/x.tsx", `<div className="bg-accent hover:text-muted-foreground text-foreground/60" />`)).toEqual([]);
+  });
+
+  it("pairs text and ground only inside one class list", () => {
+    expect(rules("app/x.tsx", `<div className="bg-accent text-accent-foreground" /><span className="text-muted-foreground" />`)).toEqual([]);
+  });
+
   it("suggests the nearest token for an arbitrary value", () => {
     expect(suggestion("app/x.tsx", `<div className="p-[13px]" />`)).toContain("p-12");
     expect(suggestion("app/x.tsx", `<div className="rounded-[14px]" />`)).toContain("rounded-16");

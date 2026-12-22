@@ -38,6 +38,9 @@ export function formatLook(results: LookResult[]): string {
     for (const o of r.overflow) lines.push(`  wider than ${r.look.width}px: ${o}`);
     lines.push(`  shots: ${r.shots.join(", ")}`);
   }
+  if (results.some((r) => r.axe.length || r.overflow.length)) {
+    lines.push("", "Fix what axe and the overflow check found first: the screenshots are not worth reading until every look is clean.");
+  }
   return lines.join("\n");
 }
 
