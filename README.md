@@ -32,7 +32,7 @@ Needs Node 20.9+ and pnpm. `cd my-site && pnpm dev` runs the site.
 
 - **The design system as code.** CSS variables, a Tailwind v4 theme where *only* the Genome's values exist (`bg-blue-500` and `p-3` produce nothing), typed React components and fonts. All generated from one `tokens.css`.
 - **Guidance Claude actually follows.** `AGENTS.md` and `CLAUDE.md` list every component with when to use it and when not to, every token name, and what the Genome lacks.
-- **A check on every edit.** A Claude Code hook runs `flash check` after each file write: off-system colours, magic numbers, arbitrary values, raw `<button>`s, unknown components. Each finding comes with the token or component to use instead. Offline, in milliseconds.
+- **A check on every edit.** A Claude Code hook runs `flash check` after each file write: off-system colours, magic numbers, arbitrary values, raw `<button>`s, unknown components, and text that fails WCAG AA on the ground beside it, in light and dark. Each finding comes with the token or component to use instead. Offline, in milliseconds.
 - **Eyes.** `flash look` screenshots the running site at 390 and 1280 px, light and dark, runs axe (WCAG 2.1 AA) and catches anything wider than the phone. Claude reviews its own pictures.
 - **Three design skills** for Claude Code:
   - `/compose-page` writes a brief from the Genome's Brand DNA and `DESIGN.md` (who, the one object from the product's world, the feel, what each section proves) and builds the page from it.
@@ -87,6 +87,7 @@ AGENTS.md, CLAUDE.md          guidance between generated markers; your notes out
 | `unknown-token` | `var(--brand-blue)` | the token list |
 | `raw-element` | `<button>`, `<a>`, `<h2>`, `<p>` | Button, TextLink, Heading, Text |
 | `unknown-component` | `Dialog` from a UI library | the Genome component, or build one |
+| `low-contrast` | `bg-accent text-muted-foreground` (1.83:1 on the built-in Genome) | a text role that reaches AA on that ground, in light and dark |
 
 A literal you mean to keep: add a `flash-check-ignore` comment on the line or the line above. For Flash's hosted check (score, baseline, a gate for pull requests) use `npx @flashdsm/genome check`.
 

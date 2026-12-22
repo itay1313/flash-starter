@@ -19,7 +19,7 @@ import { extname, join, relative, sep } from "node:path";
 import type { Genome } from "./genome";
 import { GENERATED } from "./generate";
 import { IMPLEMENTED } from "./implemented";
-import { finalValue, themeSlot, toPx, toRgb, type Token } from "./tokens-css";
+import { contrast, finalValue, resolveValue, themeSlot, toPx, toRgb, type Token } from "./tokens-css";
 
 export type CheckRule =
   | "off-system-color"
@@ -28,7 +28,8 @@ export type CheckRule =
   | "unknown-class"
   | "unknown-token"
   | "raw-element"
-  | "unknown-component";
+  | "unknown-component"
+  | "low-contrast";
 
 export interface Finding {
   file: string;
@@ -92,6 +93,8 @@ interface Index {
   space: Sized[];
   radius: Sized[];
   type: Sized[];
+  /** Each colour role's value in light and in dark, every var() followed. */
+  modes: { light: Map<string, string>; dark: Map<string, string> };
   /** Theme keys by Tailwind namespace: `spacing` -> {"8", "section"}. */
   classes: Record<string, Set<string>>;
 }
@@ -112,7 +115,21 @@ function indexTokens(tokens: Token[]): Index {
   // The theme variables app/genome-theme.css writes (--spacing-16, --radius-card) name
   // the same values on every Genome, so CSS that must work on any Genome reads those.
   const themeNames = Object.entries(classes).flatMap(([ns, keys]) => [...keys].map((k) => `${ns}-${k}`));
+  const byName = new Map(tokens.map((t) => [t.name, t]));
+  const lookup = {
+    light: (n: string) => byName.get(n)?.value,
+    dark: (n: string) => byName.get(n)?.dark ?? byName.get(n)?.value,
+  };
+  const modes = { light: new Map<string, string>(), dark: new Map<string, string>() };
+  for (const t of tokens) {
+    if (t.group !== "color") continue;
+    for (const mode of ["light", "dark"] as const) {
+      const v = resolveValue(lookup[mode](t.name) ?? t.value, lookup[mode]);
+      if (toRgb(v)) modes[mode].set(t.name, v);
+    }
+  }
   return {
+    modes,
     names: new Set([...tokens.map((t) => t.name), ...themeNames]),
     colors: tokens
       .filter((t) => t.group === "color")
@@ -166,14 +183,15 @@ const NOT_A_COLOR =
 const SIZE_KEYWORDS = new Set(["auto", "full", "screen", "min", "max", "fit", "px", "0", "dvh", "svh", "lvh", "dvw", "1/2", "1/3", "2/3", "1/4", "3/4"]);
 
 /** The class strings on a line: className="...", cn("..."), cva template parts. */
-function classTokens(line: string): string[] {
-  const out: string[] = [];
+/** Each class-list string on a line, split into its classes. */
+function classLists(line: string): string[][] {
+  const out: string[][] = [];
   for (const m of line.matchAll(/(["'`])((?:(?!\1).)*)\1/g)) {
     const text = m[2];
     // Only strings that look like class lists: words with dashes or colons.
     if (!/(^|\s)[a-z][a-z0-9-]*(-|:)[^\s]*/.test(text)) continue;
     if (/[/.]\w+\.(tsx?|css|json)|https?:|@\//.test(text)) continue;
-    for (const c of text.split(/\s+/)) if (c) out.push(c);
+    out.push(text.split(/\s+/).filter(Boolean));
   }
   return out;
 }
@@ -290,6 +308,40 @@ function isComment(line: string): boolean {
   return t.startsWith("//") || t.startsWith("*") || t.startsWith("/*");
 }
 
+/** Type at these sizes counts as large text, which WCAG holds to 3:1 instead of 4.5:1. */
+const LARGE_TEXT = /^text-(display|h1|h2|h3)$/;
+
+/**
+ * Text and ground set on the same element (`bg-accent text-muted-foreground`):
+ * their contrast in light and in dark, from the Genome's own values, before
+ * anything renders. Classes behind a variant (hover:, dark:) or with an opacity
+ * (`text-foreground/60`) are left to the axe pass in `flash look`.
+ */
+function checkContrast(classes: string[], index: Index): Omit<Finding, "file" | "line"> | null {
+  const plain = classes.filter((c) => !c.includes(":") && !c.includes("/"));
+  const role = (prefix: string) =>
+    plain.map((c) => (c.startsWith(prefix) ? c.slice(prefix.length) : "")).find((k) => k && has(index, "color", k));
+  const fg = role("text-");
+  const bg = role("bg-");
+  if (!fg || !bg) return null;
+  const min = plain.some((c) => LARGE_TEXT.test(c)) ? 3 : 4.5;
+  for (const mode of ["light", "dark"] as const) {
+    const a = index.modes[mode].get(fg);
+    const b = index.modes[mode].get(bg);
+    if (!a || !b) continue;
+    const ratio = contrast(a, b);
+    if (ratio < min) {
+      const better = ["foreground", `${bg}-foreground`].filter((k) => has(index, "color", k) && k !== fg);
+      return {
+        rule: "low-contrast",
+        found: `text-${fg} on bg-${bg}: ${ratio.toFixed(2)}:1 in ${mode}, needs ${min}:1`,
+        suggestion: better.length ? `use ${better.map((k) => `text-${k}`).join(" or ")}` : "pick a text role that reaches WCAG AA on this ground",
+      };
+    }
+  }
+  return null;
+}
+
 export function checkSource(file: string, text: string, genome: Genome, index = indexTokens(genome.tokens)): Finding[] {
   const findings: Finding[] = [];
   const lines = text.split("\n");
@@ -365,9 +417,13 @@ export function checkSource(file: string, text: string, genome: Genome, index = 
     }
 
     if (!isCss) {
-      for (const cls of classTokens(line)) {
-        const f = checkClass(cls, index);
-        if (f) push(i, f);
+      for (const classes of classLists(line)) {
+        for (const cls of classes) {
+          const f = checkClass(cls, index);
+          if (f) push(i, f);
+        }
+        const low = checkContrast(classes, index);
+        if (low) push(i, low);
       }
       if (!inComponents) {
         for (const m of line.matchAll(/<(button|a|input|textarea|select|h[1-6]|p|img)[\s>/]/g)) {

@@ -52,8 +52,11 @@ Put these lines in your reply first:
 
 ## 4. Look at it, then fix it
 
-1. `pnpm flash check` and `pnpm typecheck`: fix every finding.
-2. `pnpm build && pnpm start`, then `pnpm flash look`. Open the pictures in
+1. `pnpm flash check` and `pnpm typecheck`: fix every finding. They are cheap and
+   run first: check already flags a text role that fails AA on its ground
+   (`low-contrast`), so no screenshot is spent on it.
+2. `pnpm build && pnpm start`, then `pnpm flash look`. Fix what axe and the
+   overflow check report before you open a single picture. Then open the pictures in
    `.look/` and judge them as a designer: is one thing clearly first at 390
    and at 1280, in both modes? Is anything cramped, clipped, too small or
    overflowing? Fix and look again until it is.

@@ -16,7 +16,10 @@ the Genome instead of inventing one.
 
 ## 1. See it first
 
-1. `pnpm build && pnpm start` (or `pnpm dev`), then `pnpm flash look [url]`.
+1. `pnpm flash check` first: it is free and catches off-system values and
+   text that fails contrast on its ground. Then `pnpm build && pnpm start`
+   (or `pnpm dev`) and `pnpm flash look [url]`; fix its axe and overflow
+   findings before reading the pictures.
 2. Open every picture in `.look/`: desktop and phone, light and dark, every
    scroll. Judge the pictures, not the code. Code that reads well can still
    render badly.
